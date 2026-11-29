@@ -13,8 +13,8 @@ import tools.jackson.databind.node.ObjectNode;
 
 /**
  * Spring's only way to the AI, which nothing else may reach, and the only place that knows the AI's JSON:
- * the plugin keeps {@code content}, {@code files}, {@code reply} and the roles {@code student} and {@code tutor}. Every
- * call may throw a {@link RestClientException}.
+ * the plugin keeps {@code content}, {@code files}, {@code cloud}, {@code reply} and the roles {@code student} and
+ * {@code tutor}. {@code cloud} has the same name for the AI. Every call may throw a {@link RestClientException}.
  */
 @Component
 @EnableConfigurationProperties(TutorProperties.class)

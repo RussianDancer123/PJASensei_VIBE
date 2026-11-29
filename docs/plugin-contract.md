@@ -73,6 +73,12 @@ The plugin calls Spring directly with its access token, never the AI. `GET /api/
 { "content": "...", "files": [{ "path": "...", "content": "..." }] }
 ```
 
+`cloud` is optional too, a boolean chosen per message: `true` has the cloud model answer, `false` or no `cloud` the local one. Spring hands it to the AI as it is and adds none. It changes only the model: the TutorSession and its history stay the same. When the cloud model fails, the answer is the 502 below, and the local one does not answer instead.
+
+```json
+{ "content": "...", "cloud": true }
+```
+
 Refusals and failures carry a readable `detail`, except a 403, which comes with no body:
 
 | Status | Meaning                                                                                |

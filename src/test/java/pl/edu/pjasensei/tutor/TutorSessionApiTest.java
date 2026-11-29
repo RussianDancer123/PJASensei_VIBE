@@ -256,6 +256,27 @@ class TutorSessionApiTest {
         assertThat(message.has("code_context")).isFalse();
     }
 
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void theAiGetsTheCloudOfAMessageUnchanged(boolean cloud) {
+        var work = newWork();
+
+        send(work, "{\"content\":\"hello\",\"cloud\":%s}".formatted(cloud)).expectStatus().isOk();
+
+        var message = ai.lastMessage();
+        assertThat(message.get("cloud").isBoolean()).isTrue();
+        assertThat(message.get("cloud").asBoolean()).isEqualTo(cloud);
+    }
+
+    @Test
+    void theAiGetsNoCloudWithAMessageWithoutOne() {
+        var work = newWork();
+
+        send(work, "{\"content\":\"hello\"}").expectStatus().isOk();
+
+        assertThat(ai.lastMessage().has("cloud")).isFalse();
+    }
+
     @Test
     void theAnswerOfTheAiComesBackAsTheReplyWithItsOtherFields() {
         var work = newWork();
@@ -362,6 +383,19 @@ class TutorSessionApiTest {
         int requestsBefore = ai.requests();
 
         send(work, body).expectStatus().isBadRequest();
+
+        assertThat(ai.requests()).isEqualTo(requestsBefore);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"\"true\"", "1", "null"})
+    void aCloudThatIsNotABooleanIsRefusedAndNeverReachesTheAi(String cloud) {
+        var work = newWork();
+        int requestsBefore = ai.requests();
+
+        send(work, "{\"content\":\"hello\",\"cloud\":%s}".formatted(cloud))
+                .expectStatus().isBadRequest()
+                .expectBody().jsonPath("$.detail").isEqualTo("\"cloud\" must be true or false.");
 
         assertThat(ai.requests()).isEqualTo(requestsBefore);
     }

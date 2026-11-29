@@ -57,6 +57,9 @@ class TutorMessageReader {
         if (!message.isObject() || !message.path("content").isString()) {
             throw wrongShape();
         }
+        if (message.has("cloud") && !message.get("cloud").isBoolean()) {
+            throw new TutorRefused(HttpStatus.BAD_REQUEST, "\"cloud\" must be true or false.");
+        }
         if (!message.has("files")) {
             return;
         }
