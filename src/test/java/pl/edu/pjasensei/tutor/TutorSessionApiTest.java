@@ -258,7 +258,7 @@ class TutorSessionApiTest {
 
     @ParameterizedTest
     @ValueSource(booleans = {true, false})
-    void theAiGetsTheCloudOfAMessageUnchanged(boolean cloud) {
+    void theAiGetsTheCloudFlagOfAMessageUnchanged(boolean cloud) {
         var work = newWork();
 
         send(work, "{\"content\":\"hello\",\"cloud\":%s}".formatted(cloud)).expectStatus().isOk();
@@ -269,7 +269,7 @@ class TutorSessionApiTest {
     }
 
     @Test
-    void theAiGetsNoCloudWithAMessageWithoutOne() {
+    void theAiGetsNoCloudFlagWithAMessageWithoutOne() {
         var work = newWork();
 
         send(work, "{\"content\":\"hello\"}").expectStatus().isOk();
@@ -389,7 +389,7 @@ class TutorSessionApiTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"\"true\"", "1", "null"})
-    void aCloudThatIsNotABooleanIsRefusedAndNeverReachesTheAi(String cloud) {
+    void aCloudFlagThatIsNotABooleanIsRefusedAndNeverReachesTheAi(String cloud) {
         var work = newWork();
         int requestsBefore = ai.requests();
 
