@@ -3,6 +3,7 @@ WORKDIR /src
 COPY gradlew settings.gradle build.gradle ./
 COPY gradle gradle
 COPY src src
+COPY Nowe Nowe
 RUN ./gradlew --no-daemon bootJar
 
 FROM eclipse-temurin:25-jre-alpine
