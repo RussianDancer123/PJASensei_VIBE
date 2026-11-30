@@ -57,8 +57,10 @@ class StudentWorkApiTest {
                 .jsonPath("$.assignments.length()").isEqualTo(2)
                 .jsonPath("$.assignments[0].id").isEqualTo(alsoTheirs)
                 .jsonPath("$.assignments[0].title").isEqualTo("Graphs")
+                .jsonPath("$.assignments[0].finished").isEqualTo(false)
                 .jsonPath("$.assignments[1].id").isEqualTo(theirs)
-                .jsonPath("$.assignments[1].title").isEqualTo("Sorting");
+                .jsonPath("$.assignments[1].title").isEqualTo("Sorting")
+                .jsonPath("$.assignments[1].finished").isEqualTo(false);
     }
 
     @Test

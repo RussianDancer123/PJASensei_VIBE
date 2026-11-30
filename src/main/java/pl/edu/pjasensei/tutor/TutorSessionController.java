@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.client.RestClientException;
+import org.springframework.web.client.RestClientResponseException;
 import tools.jackson.databind.JsonNode;
 
 /** The plugin's way to the AI: Spring checks whose StudentRepository it is and forwards the rest. */
@@ -57,7 +58,14 @@ class TutorSessionController {
 
     @ExceptionHandler
     ProblemDetail aiFailed(RestClientException e) {
-        log.warn("The AI did not answer properly", e);
+        if (e instanceof RestClientResponseException response) {
+            log.warn(
+                    "The AI did not answer properly: HTTP {} body={}",
+                    response.getStatusCode().value(),
+                    response.getResponseBodyAsString());
+        } else {
+            log.warn("The AI did not answer properly", e);
+        }
         return ProblemDetail.forStatusAndDetail(
                 HttpStatus.BAD_GATEWAY, "The tutor cannot answer right now. Your Assignments are not affected.");
     }

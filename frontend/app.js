@@ -14,6 +14,90 @@ let pluginOrigins = [];
 let trustsWebview = false;
 let webviewOrigin = null;
 const WEBVIEW_SCHEME = "vscode-webview:";
+const THEME_KEY = "samurai.theme";
+
+const SAMPLE_COURSES = [
+  {
+    id: "programming-1",
+    name: "Programowanie I",
+    description: "Podstawy programowania w języku Python dla początkujących",
+    language: "Python",
+    modules: [
+      {
+        id: "basics",
+        title: "Podstawy Programowania",
+        lessons: [
+          { id: "intro-programming", title: "Wprowadzenie do programowania", duration: "15 min" },
+          { id: "variables", title: "Zmienne i typy danych", duration: "20 min" },
+          { id: "operators", title: "Operatory", duration: "18 min" },
+          { id: "control-flow", title: "Instrukcje warunkowe", duration: "25 min" },
+        ],
+      },
+      {
+        id: "loops",
+        title: "Pętle i Iteracje",
+        lessons: [
+          { id: "for-loop", title: "Pętla for", duration: "20 min" },
+          { id: "while-loop", title: "Pętla while", duration: "15 min" },
+        ],
+      },
+    ],
+  },
+  {
+    id: "java-oop",
+    name: "Programowanie Obiektowe",
+    description: "Zaawansowane koncepcje OOP w języku Java",
+    language: "Java",
+    modules: [
+      {
+        id: "java-basics",
+        title: "Podstawy Java",
+        lessons: [
+          { id: "java-intro", title: "Wprowadzenie do Java", duration: "18 min" },
+          { id: "java-syntax", title: "Składnia i struktura programu", duration: "22 min" },
+          { id: "classes", title: "Klasy i obiekty", duration: "30 min" },
+        ],
+      },
+      {
+        id: "oop",
+        title: "Podstawy OOP",
+        lessons: [
+          { id: "encapsulation", title: "Enkapsulacja", duration: "25 min" },
+          { id: "inheritance", title: "Dziedziczenie", duration: "28 min" },
+        ],
+      },
+    ],
+  },
+  {
+    id: "web-basics",
+    name: "Podstawy WWW",
+    description: "HTML, CSS i wprowadzenie do JavaScript",
+    language: "JavaScript",
+    modules: [
+      {
+        id: "html-css",
+        title: "HTML i CSS",
+        lessons: [
+          { id: "html-intro", title: "Struktura dokumentu HTML", duration: "15 min" },
+          { id: "css-box", title: "Model pudełkowy", duration: "20 min" },
+        ],
+      },
+    ],
+  },
+];
+
+function readTheme() {
+  const saved = localStorage.getItem(THEME_KEY);
+  if (saved === "dark" || saved === "light") {
+    return saved;
+  }
+  return matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+}
+
+function applyTheme(theme) {
+  document.documentElement.classList.toggle("dark", theme === "dark");
+  localStorage.setItem(THEME_KEY, theme);
+}
 
 document.addEventListener("alpine:init", () => {
   Alpine.data("session", () => ({
@@ -21,6 +105,14 @@ document.addEventListener("alpine:init", () => {
     me: null,
     error: null,
     loading: true,
+    theme: readTheme(),
+    view: "home",
+    instructorTab: "exercises",
+    sampleCourses: SAMPLE_COURSES,
+    selectedCourse: null,
+    selectedLesson: null,
+    sampleOpen: false,
+    sshModal: false,
     classGroups: [],
     refreshFailures: [],
     refreshing: false,
@@ -77,6 +169,81 @@ document.addEventListener("alpine:init", () => {
       return this.me?.roles.includes("STUDENT");
     },
 
+    get navTitle() {
+      if (this.view === "courses" || this.view === "course") return "Kursy";
+      if (this.view === "exercises" || this.view === "mine") return "Ćwiczenia";
+      if (this.view === "instructor" || this.view === "send" || this.view === "sent") return "Panel Wykładowcy";
+      if (this.view === "results") return "Wyniki";
+      return "Samurai";
+    },
+
+    get currentLesson() {
+      if (!this.selectedCourse || !this.selectedLesson) return null;
+      for (const mod of this.selectedCourse.modules) {
+        const lesson = mod.lessons.find((l) => l.id === this.selectedLesson);
+        if (lesson) return lesson;
+      }
+      return null;
+    },
+
+    get currentLessonContent() {
+      const lesson = this.currentLesson;
+      if (!lesson) return "";
+      return `Lekcja „${lesson.title}” (${lesson.duration}). To przykładowa treść — zakładka Kursy działa i pokazuje strukturę modułów oraz lekcji.`;
+    },
+
+    courseLessonCount(course) {
+      return course.modules.reduce((sum, mod) => sum + mod.lessons.length, 0);
+    },
+
+    toggleTheme() {
+      this.theme = this.theme === "dark" ? "light" : "dark";
+      applyTheme(this.theme);
+    },
+
+    goHome() {
+      this.view = "home";
+      this.open = null;
+      this.selectedCourse = null;
+      this.preview = null;
+      this.openedAssignment = null;
+    },
+
+    showCourses() {
+      this.view = "courses";
+      this.open = null;
+      this.selectedCourse = null;
+    },
+
+    showExercises() {
+      this.view = "exercises";
+      this.open = null;
+      this.preview = null;
+      this.openedAssignment = null;
+    },
+
+    showInstructor() {
+      this.view = "instructor";
+      this.instructorTab = "exercises";
+      this.open = null;
+    },
+
+    openCourse(courseId) {
+      const course = this.sampleCourses.find((c) => c.id === courseId);
+      if (!course) return;
+      this.selectedCourse = course;
+      this.selectedLesson = course.modules[0]?.lessons[0]?.id ?? null;
+      this.view = "course";
+    },
+
+    openSshModal() {
+      this.sshModal = true;
+      this.keyMessage = null;
+      this.keyError = null;
+      this.keysLoaded = false;
+      this.loadKeys();
+    },
+
     goalTone(status) {
       if (status === "done") return "goal-done";
       if (status === "in_progress") return "goal-progress";
@@ -118,6 +285,7 @@ document.addEventListener("alpine:init", () => {
 
     openItem(kind, id = null) {
       this.open = { kind, id };
+      this.view = kind === "keys" ? this.view : kind;
       this.copiedKey = null;
       this.workError = null;
       this.browseError = null;
@@ -129,14 +297,15 @@ document.addEventListener("alpine:init", () => {
       this.observeStudent = null;
       this.observeError = null;
       if (kind === "keys") {
-        this.keysLoaded = false;
-        this.loadKeys();
+        this.openSshModal();
       } else if (kind === "mine") {
         this.openPreview(id);
       } else if (kind === "sent") {
         this.openSentAssignment(id);
       } else if (kind === "results") {
         this.loadLabResultsList();
+      } else if (kind === "send") {
+        this.view = "send";
       }
     },
 
@@ -327,6 +496,10 @@ document.addEventListener("alpine:init", () => {
           throw new Error(await reasonFrom(response));
         }
         preview.finished = finished;
+        const listed = this.assignments.find((a) => a.id === preview.id);
+        if (listed) {
+          listed.finished = finished;
+        }
       } catch (error) {
         event.target.checked = !finished;
         this.workError = error.message;
@@ -465,6 +638,7 @@ document.addEventListener("alpine:init", () => {
     },
 
     async init() {
+      applyTheme(this.theme);
       try {
         if (EMBEDDED) {
           await this.connectToPlugin();
@@ -572,6 +746,10 @@ document.addEventListener("alpine:init", () => {
       this.expandedMine = null;
       this.expandedSent = null;
       this.open = null;
+      this.view = "home";
+      this.selectedCourse = null;
+      this.selectedLesson = null;
+      this.sshModal = false;
       this.copiedKey = null;
       this.publicKey = "";
       this.keyMessage = null;

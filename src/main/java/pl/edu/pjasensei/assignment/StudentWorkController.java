@@ -48,7 +48,7 @@ class StudentWorkController {
                 .collect(Collectors.toSet());
         return new Assignments(store.assignmentsWithRepositoryAddressesOf(authentication.getName()).stream()
                 .filter(a -> GitRemote.ownerAndName(a.sshUrl()).filter(wanted::contains).isPresent())
-                .map(a -> new AssignmentStore.AssignmentSummary(a.id(), a.title()))
+                .map(a -> new AssignmentStore.AssignmentSummary(a.id(), a.title(), a.finished()))
                 .toList());
     }
 
