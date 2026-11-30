@@ -2,62 +2,291 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>Plugin mock</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PJASensei plugin</title>
   <style>
-    body { max-width: 26rem; margin: 0.5rem; }
-    iframe { width: 100%; height: 40rem; border: 1px solid; box-sizing: border-box; }
-    textarea, input, select { width: 100%; box-sizing: border-box; }
-    #history { white-space: pre-wrap; overflow-wrap: anywhere; }
+    :root {
+      --primary: #dc2626;
+      --primary-soft: rgba(220, 38, 38, 0.12);
+      --bg: #0a0a0a;
+      --surface: #171717;
+      --surface-2: #262626;
+      --text: #fafafa;
+      --muted: #a3a3a3;
+      --border: #262626;
+      --radius: 10px;
+      --font: "Segoe UI", system-ui, -apple-system, sans-serif;
+      --mono: ui-monospace, "Cascadia Code", Consolas, monospace;
+      color-scheme: dark;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; min-height: 100%; }
+    body {
+      font-family: var(--font);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.4;
+      max-width: 28rem;
+      margin: 0 auto;
+      min-height: 100vh;
+      border-inline: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+    }
+    .top {
+      padding: 0.85rem 1rem;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+    }
+    .top .mark { margin: 0; font-size: 1.1rem; font-weight: 600; letter-spacing: -0.02em; }
+    .top .mark span { color: var(--primary); }
+    .top .sub { margin: 0.2rem 0 0; font-size: 0.7rem; color: var(--muted); letter-spacing: 0.05em; text-transform: uppercase; }
+    .auth-row { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; margin-top: 0.75rem; }
+    .auth-row p { margin: 0; font-size: 0.85rem; color: var(--muted); flex: 1; min-width: 7rem; }
+    button, .btn {
+      font: inherit;
+      cursor: pointer;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      padding: 0.4rem 0.75rem;
+    }
+    button.primary, .btn.primary {
+      background: var(--primary);
+      border-color: transparent;
+      color: #fff;
+    }
+    button.primary:hover { filter: brightness(1.08); }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    button.ghost { background: transparent; color: var(--muted); }
+    button.ghost:hover { color: var(--text); background: var(--surface-2); }
+    [role="alert"] { color: #f87171; margin: 0.5rem 1rem; font-size: 0.9rem; }
+    .tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.35rem;
+      padding: 0.55rem;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+    }
+    .tabs button {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      padding: 0.55rem;
+      border-radius: 8px;
+    }
+    .tabs button[aria-pressed="true"] {
+      background: var(--primary);
+      color: #fff;
+    }
+    main { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+    section { padding: 0.75rem; display: flex; flex-direction: column; gap: 0.75rem; flex: 1; min-height: 0; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 0.85rem;
+    }
+    .card h2 {
+      margin: 0 0 0.55rem;
+      font-size: 0.8rem;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    label { display: block; font-size: 0.85rem; color: var(--muted); }
+    textarea, input, select {
+      width: 100%;
+      margin-top: 0.3rem;
+      font: inherit;
+      color: var(--text);
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.5rem 0.65rem;
+    }
+    textarea { resize: vertical; font-family: var(--mono); font-size: 0.8rem; }
+    #clone-command { font-family: var(--mono); font-size: 0.8rem; }
+    iframe {
+      width: 100%;
+      flex: 1;
+      min-height: 22rem;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--bg);
+    }
+    #please-sign-in, #chat-please-sign-in {
+      margin: 1rem;
+      color: var(--muted);
+      text-align: center;
+    }
+    #history {
+      flex: 1;
+      min-height: 10rem;
+      max-height: 18rem;
+      overflow: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      padding: 0.35rem;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+    }
+    .bubble {
+      max-width: 92%;
+      padding: 0.55rem 0.7rem;
+      border-radius: 10px;
+      font-size: 0.88rem;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+    .bubble.student {
+      align-self: flex-end;
+      background: var(--primary-soft);
+      border: 1px solid rgba(220, 38, 38, 0.25);
+    }
+    .bubble.tutor {
+      align-self: flex-start;
+      background: var(--surface);
+      border: 1px solid var(--border);
+    }
+    .bubble .who {
+      display: block;
+      font-size: 0.68rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      margin-bottom: 0.25rem;
+    }
+    #chat-form { display: flex; flex-direction: column; gap: 0.55rem; }
+    .row-actions { display: flex; gap: 0.45rem; flex-wrap: wrap; align-items: center; }
+    #key-result { font-size: 0.85rem; color: var(--muted); }
+    .score-panel {
+      display: grid;
+      gap: 0.55rem;
+      padding: 0.75rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+    }
+    .score-panel .row { display: flex; flex-wrap: wrap; gap: 0.45rem; align-items: center; }
+    .badge {
+      display: inline-flex; align-items: baseline; gap: 0.15rem;
+      padding: 0.25rem 0.55rem; border-radius: 999px;
+      background: var(--primary-soft); color: var(--primary); font-size: 0.8rem;
+    }
+    .badge strong { font-size: 1rem; font-weight: 600; }
+    .chip-warn {
+      font-size: 0.78rem; color: #fbbf24;
+      border: 1px solid rgba(251, 191, 36, 0.35);
+      border-radius: 8px; padding: 0.25rem 0.5rem;
+    }
+    .goals { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.3rem; }
+    .goals li {
+      display: flex; gap: 0.45rem; align-items: center;
+      font-size: 0.8rem; color: var(--muted);
+    }
+    .goals .dot { width: 0.45rem; height: 0.45rem; border-radius: 999px; background: var(--muted); flex: none; }
+    .goals .done .dot { background: var(--primary); }
+    .goals .in_progress .dot { background: var(--primary); opacity: 0.7; }
+    .typing {
+      align-self: flex-start; color: var(--muted); font-size: 0.85rem;
+      padding: 0.35rem 0.55rem; font-style: italic;
+    }
+    .feedback { font-size: 0.8rem; color: var(--muted); margin: 0; }
   </style>
 </head>
 <body>
-  <h1>Plugin mock</h1>
+  <header class="top">
+    <p class="mark"><span>悟</span> PJASensei</p>
+    <p class="sub">VS Code plugin mock</p>
+    <div class="auth-row">
+      <button id="sign-in" class="primary" hidden>Sign in</button>
+      <p id="signed-in" hidden>
+        Signed in
+        <button id="renew" class="ghost">Renew token</button>
+        <button id="sign-out" class="ghost">Sign out</button>
+      </p>
+    </div>
+  </header>
   <p id="problem" role="alert" hidden></p>
 
-  <button id="sign-in" hidden>Sign in</button>
-  <p id="signed-in" hidden>
-    Signed in.
-    <button id="renew">Renew token</button>
-    <button id="sign-out">Sign out</button>
-  </p>
-
-  <nav>
+  <nav class="tabs">
     <button id="assignments-tab" aria-pressed="true">Assignments</button>
     <button id="chat-tab" aria-pressed="false">Chat</button>
   </nav>
 
-  <section id="assignments">
-    <div id="clone" hidden>
-      <h2>Clone</h2>
-      <p>Assignment <span id="clone-assignment"></span></p>
-      <p><input id="clone-command" type="text" readonly aria-label="Clone command"></p>
-      <button id="copy">Copy</button>
-    </div>
+  <main>
+    <section id="assignments">
+      <div id="clone" class="card" hidden>
+        <h2>Clone via plugin</h2>
+        <p style="margin:0 0 0.45rem;font-size:0.85rem;color:var(--muted)">
+          Assignment <span id="clone-assignment"></span>
+        </p>
+        <input id="clone-command" type="text" readonly aria-label="Clone command">
+        <div class="row-actions" style="margin-top:0.55rem">
+          <button id="copy" class="primary">Copy</button>
+        </div>
+      </div>
 
-    <form id="key-form" hidden>
-      <h2>SSH key</h2>
-      <p><label>Public key (the contents of a .pub file)<br><textarea id="public-key" required rows="3"></textarea></label></p>
-      <p><button>Register key</button> <span id="key-result" role="status"></span></p>
-    </form>
-
-    <iframe id="front-end" title="PJASensei front end" hidden></iframe>
-    <p id="please-sign-in">Sign in to see your Assignments.</p>
-  </section>
-
-  <section id="chat" hidden>
-    <p id="chat-please-sign-in">Sign in to chat with the tutor.</p>
-    <div id="chat-signed-in" hidden>
-      <p id="chat-problem" role="alert" hidden></p>
-      <p><label>Assignment<br><select id="chat-assignment"></select></label></p>
-      <p id="no-assignments" hidden>You have no Assignments to ask about yet.</p>
-      <div id="history" aria-live="polite"></div>
-      <form id="chat-form" hidden>
-        <p><label>Message<br><textarea id="chat-message" required rows="3"></textarea></label></p>
-        <p><label>Text files<br><input id="chat-files" type="file" multiple></label></p>
-        <p><button id="chat-send">Send</button></p>
+      <form id="key-form" class="card" hidden>
+        <h2>SSH key</h2>
+        <label>Public key (contents of a .pub file)
+          <textarea id="public-key" required rows="3"></textarea>
+        </label>
+        <div class="row-actions" style="margin-top:0.55rem">
+          <button class="primary">Register key</button>
+          <span id="key-result" role="status"></span>
+        </div>
       </form>
-    </div>
-  </section>
+
+      <iframe id="front-end" title="PJASensei front end" hidden></iframe>
+      <p id="please-sign-in">Sign in to see your Assignments.</p>
+    </section>
+
+    <section id="chat" hidden>
+      <p id="chat-please-sign-in">Sign in to chat with the tutor.</p>
+      <div id="chat-signed-in" hidden style="display:flex;flex-direction:column;gap:0.75rem;flex:1;min-height:0">
+        <p id="chat-problem" role="alert" hidden></p>
+        <div class="card">
+          <label>Assignment
+            <select id="chat-assignment"></select>
+          </label>
+          <p id="no-assignments" hidden style="margin:0.5rem 0 0;color:var(--muted);font-size:0.85rem">
+            You have no Assignments to ask about yet.
+          </p>
+        </div>
+        <!-- NOWE START (plugin-mock): Lab/Turn score panel + goals + typing "Tutor pisze…" w JS -->
+        <div id="score-panel" class="score-panel" hidden>
+          <div class="row">
+            <span class="badge">Lab <strong id="lab-score">—</strong>/10</span>
+            <span class="badge">Turn <strong id="prompt-score">—</strong>/10</span>
+            <span id="penalty-flag" class="chip-warn" hidden>penalty applied</span>
+          </div>
+          <p id="prompt-feedback" class="feedback"></p>
+          <ul id="goal-list" class="goals"></ul>
+          <p id="checkpoint" class="feedback" hidden></p>
+        </div>
+        <!-- NOWE END -->
+        <div id="history" aria-live="polite"></div>
+        <form id="chat-form" class="card" hidden>
+          <label>Message
+            <textarea id="chat-message" required rows="3" style="font-family:var(--font)"></textarea>
+          </label>
+          <label>Text files
+            <input id="chat-files" type="file" multiple>
+          </label>
+          <div class="row-actions">
+            <button id="chat-send" class="primary">Send</button>
+          </div>
+        </form>
+      </div>
+    </section>
+  </main>
 
   <script>
     // Stands in for the IDE plugin, keeping to docs/plugin-contract.md. Unlike a real plugin it shares
@@ -327,38 +556,98 @@
       if (!assignment) {
         return;
       }
-      const { messages } = await callSpring(messagesAddress(assignment));
+      const [{ messages }, progress] = await Promise.all([
+        callSpring(messagesAddress(assignment)),
+        callSpring(`/api/student/assignments/${assignment}/tutor-session`).catch(() => null),
+      ]);
       if (assignment === element("chat-assignment").value) {
         element("history").replaceChildren(...messages.map(messageElement));
+        element("history").scrollTop = element("history").scrollHeight;
+        if (progress) {
+          const lastScored = [...messages].reverse().find((m) => m.prompt_score != null);
+          renderScorePanel({
+            lab_score: progress.lab_score,
+            goal_progress: progress.goal_progress,
+            suggested_next_step: progress.suggested_next_step,
+            prompt_score: lastScored?.prompt_score,
+            prompt_feedback: lastScored?.prompt_feedback,
+            penalty_applied: /gotowiec|Wklejony kod/i.test(lastScored?.prompt_feedback || ""),
+          });
+        }
       }
     }
 
     function messageElement({ role, content, files }) {
-      const paragraph = document.createElement("p");
+      const bubble = document.createElement("div");
+      bubble.className = `bubble ${role === "student" ? "student" : "tutor"}`;
+      const who = document.createElement("span");
+      who.className = "who";
+      who.textContent = role === "student" ? "You" : "Tutor";
+      const body = document.createElement("div");
       const attached = files?.length ? `\n(attached: ${files.map(({ path }) => path).join(", ")})` : "";
-      paragraph.textContent = `${role === "student" ? "You" : "Tutor"}: ${content}${attached}`;
-      return paragraph;
+      body.textContent = `${content}${attached}`;
+      bubble.append(who, body);
+      return bubble;
+    }
+
+    function renderScorePanel(payload) {
+      const panel = element("score-panel");
+      if (!payload || (payload.lab_score == null && payload.prompt_score == null && !payload.goal_progress?.length)) {
+        panel.hidden = true;
+        return;
+      }
+      panel.hidden = false;
+      element("lab-score").textContent = payload.lab_score != null ? payload.lab_score : "—";
+      element("prompt-score").textContent = payload.prompt_score != null ? payload.prompt_score : "—";
+      element("prompt-feedback").textContent = payload.prompt_feedback || payload.suggested_next_step || "";
+      element("penalty-flag").hidden = !payload.penalty_applied;
+      const goals = element("goal-list");
+      goals.replaceChildren(
+        ...(payload.goal_progress || []).map((goal) => {
+          const li = document.createElement("li");
+          li.className = goal.status || "not_started";
+          const dot = document.createElement("span");
+          dot.className = "dot";
+          li.append(dot, document.createTextNode(goal.description || goal.goal));
+          return li;
+        }),
+      );
+      const checkpoint = element("checkpoint");
+      if (payload.next_checkpoint?.unlocked && payload.next_checkpoint.hint) {
+        checkpoint.hidden = false;
+        checkpoint.textContent = `Checkpoint: ${payload.next_checkpoint.hint}`;
+      } else {
+        checkpoint.hidden = true;
+      }
     }
 
     async function sendChatMessage(event) {
       event.preventDefault();
       showChatProblem(null);
       element("chat-send").disabled = true;
+      const typing = document.createElement("div");
+      typing.className = "typing";
+      typing.textContent = "Tutor pisze…";
+      element("history").append(typing);
+      element("history").scrollTop = element("history").scrollHeight;
       try {
         const assignment = element("chat-assignment").value;
         const files = await Promise.all(
           [...element("chat-files").files].map(async (file) => ({ path: file.name, content: await file.text() })),
         );
-        await callSpring(messagesAddress(assignment), {
+        const reply = await callSpring(messagesAddress(assignment), {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ content: element("chat-message").value, ...(files.length ? { files } : {}) }),
         });
         element("chat-message").value = "";
         element("chat-files").value = "";
+        // Prefer Spring's renamed `reply`; never treat stream tokens as final text.
+        renderScorePanel(reply);
         await loadHistory();
       } catch (error) {
         showChatProblem(error.message);
+        typing.remove();
       } finally {
         element("chat-send").disabled = false;
       }

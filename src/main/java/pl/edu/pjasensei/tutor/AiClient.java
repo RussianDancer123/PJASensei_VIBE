@@ -110,4 +110,43 @@ class AiClient {
         }
         return answer;
     }
+
+    // --- NOWE START: Sensei progress / summary / observe (używane przez Nowe/.../TutorProgressController) ---
+    /** Live lab progress (lab_score, goal_progress, grade_payload, …) as the AI keeps it. */
+    JsonNode progress(String session) {
+        var answer = http.get().uri("/conversations/{id}", session).retrieve().body(JsonNode.class);
+        if (answer == null) {
+            throw new RestClientException("The AI answered for progress without a body.");
+        }
+        return answer;
+    }
+
+    /** Final / on-demand snapshot ({@code grade_payload} shape). */
+    JsonNode summarize(String session) {
+        var answer = http.post()
+                .uri("/conversations/{id}/summary", session)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body("{}")
+                .retrieve()
+                .body(JsonNode.class);
+        if (answer == null) {
+            throw new RestClientException("The AI answered a summary without a body.");
+        }
+        return answer;
+    }
+
+    /** Professor observe: messages + scores + grade_payload when the AI has one. */
+    JsonNode observe(String session) {
+        var answer = http.get().uri("/conversations/{id}/observe", session).retrieve().body(JsonNode.class);
+        if (answer == null) {
+            throw new RestClientException("The AI answered observe without a body.");
+        }
+        for (JsonNode message : answer.path("messages")) {
+            if (message instanceof ObjectNode known) {
+                known.put("role", message.path("role").asString("").equals("user") ? "student" : "tutor");
+            }
+        }
+        return answer;
+    }
+    // --- NOWE END ---
 }

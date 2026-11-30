@@ -9,7 +9,9 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 /** Assignments, their recipients and their StudentRepositories. */
 @Component
-class AssignmentStore {
+// NOWE: class + titleOf / recipientAddressesOf / RecipientAddress / AssignmentSummary są public —
+// potrzebne dla Nowe/.../TutorProgressController (cohort).
+public class AssignmentStore {
 
     private final JdbcClient jdbc;
     private final TransactionTemplate transaction;
@@ -82,14 +84,14 @@ class AssignmentStore {
     /** The newest first. A recipient whose StudentRepository was never made has nothing to start. */
     List<AssignmentSummary> assignmentsWithRepositoryOf(String studentSub) {
         return assignmentsWithRepositoryAddressesOf(studentSub).stream()
-                .map(a -> new AssignmentSummary(a.id(), a.title()))
+                .map(a -> new AssignmentSummary(a.id(), a.title(), a.finished()))
                 .toList();
     }
 
     /** As {@link #assignmentsWithRepositoryOf}, with the SSH address of each StudentRepository. */
     List<AssignmentWithAddress> assignmentsWithRepositoryAddressesOf(String studentSub) {
         return jdbc.sql("""
-                        SELECT a.id, a.title, sr.ssh_url
+                        SELECT a.id, a.title, sr.ssh_url, sr.finished
                         FROM student_repositories sr JOIN assignments a ON a.id = sr.assignment_id
                         WHERE sr.student_sub = ?
                         ORDER BY a.id DESC
@@ -117,16 +119,16 @@ class AssignmentStore {
                 .update() == 1;
     }
 
-    /** The newest first. */
+    /** The newest first. Instructor lists have no Finished mark of their own. */
     List<AssignmentSummary> assignmentsSentBy(String instructorSub) {
-        return jdbc.sql("SELECT id, title FROM assignments WHERE instructor_sub = ? ORDER BY id DESC")
+        return jdbc.sql("SELECT id, title, CAST(NULL AS BOOLEAN) AS finished FROM assignments WHERE instructor_sub = ? ORDER BY id DESC")
                 .param(instructorSub)
                 .query(AssignmentSummary.class)
                 .list();
     }
 
     /** The title of an Assignment, if this Instructor is the one who sent it. */
-    Optional<String> titleOf(long assignment, String instructorSub) {
+    public Optional<String> titleOf(long assignment, String instructorSub) {
         return jdbc.sql("SELECT title FROM assignments WHERE id = ? AND instructor_sub = ?")
                 .params(assignment, instructorSub)
                 .query(String.class)
@@ -134,7 +136,7 @@ class AssignmentStore {
     }
 
     /** Every recipient, with the SSH address and Finished mark of their StudentRepository, both null if they have none. */
-    List<RecipientAddress> recipientAddressesOf(long assignment) {
+    public List<RecipientAddress> recipientAddressesOf(long assignment) {
         return jdbc.sql("""
                         SELECT s.sub, s.student_number, sr.ssh_url, sr.finished
                         FROM assignment_recipients r
@@ -151,11 +153,12 @@ class AssignmentStore {
 
     record Recipient(String sub, String studentNumber) {}
 
-    record RecipientAddress(String sub, String studentNumber, String sshUrl, Boolean finished) {}
+    public record RecipientAddress(String sub, String studentNumber, String sshUrl, Boolean finished) {}
 
-    record AssignmentSummary(long id, String title) {}
+    /** {@code finished} is set for a Student's own Assignments; null on an Instructor's sent list. */
+    public record AssignmentSummary(long id, String title, Boolean finished) {}
 
-    record AssignmentWithAddress(long id, String title, String sshUrl) {}
+    record AssignmentWithAddress(long id, String title, String sshUrl, boolean finished) {}
 
     record StudentRepository(String assignmentTitle, String repositoryName, String sshUrl, boolean finished) {}
 }

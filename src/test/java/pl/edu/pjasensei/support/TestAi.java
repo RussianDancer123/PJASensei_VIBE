@@ -8,6 +8,7 @@ import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -29,6 +30,9 @@ public final class TestAi {
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final Pattern MESSAGES = Pattern.compile("/ai/conversations/([^/]+)/messages");
+    private static final Pattern CONVERSATION = Pattern.compile("/ai/conversations/([^/]+)$");
+    private static final Pattern SUMMARY = Pattern.compile("/ai/conversations/([^/]+)/summary");
+    private static final Pattern OBSERVE = Pattern.compile("/ai/conversations/([^/]+)/observe");
 
     private final String url;
     private final Map<String, List<Object>> sessions = new ConcurrentHashMap<>();
@@ -137,12 +141,21 @@ public final class TestAi {
             var path = exchange.getRequestURI().getPath();
             var method = exchange.getRequestMethod();
             var messages = MESSAGES.matcher(path);
+            var conversation = CONVERSATION.matcher(path);
+            var summary = SUMMARY.matcher(path);
+            var observe = OBSERVE.matcher(path);
             if (path.equals("/ai/conversations") && method.equals("POST")) {
                 createSession(exchange);
             } else if (messages.matches() && method.equals("POST")) {
                 sendMessage(exchange, messages.group(1));
             } else if (messages.matches() && method.equals("GET")) {
                 history(exchange, messages.group(1));
+            } else if (conversation.matches() && method.equals("GET")) {
+                progress(exchange, conversation.group(1));
+            } else if (summary.matches() && method.equals("POST")) {
+                summarize(exchange, summary.group(1));
+            } else if (observe.matches() && method.equals("GET")) {
+                observe(exchange, observe.group(1));
             } else {
                 send(exchange, 405, Map.of());
             }
@@ -215,6 +228,64 @@ public final class TestAi {
         }
         send(exchange, 200, Map.of("messages", new ArrayList<>(history)));
     }
+
+    // --- NOWE START: progress / summarize / observe for TutorProgressApiTest (Nowe/test) ---
+    private void progress(HttpExchange exchange, String id) throws IOException {
+        if (forgettingEverySession || !sessions.containsKey(id)) {
+            send(exchange, 404, Map.of("message", "Unknown session"));
+            return;
+        }
+        var body = new HashMap<String, Object>();
+        body.put("id", id);
+        body.put("lab_score", 0);
+        body.put("lab_completed", false);
+        body.put("goal_progress", List.of());
+        body.put("goals_done", 0);
+        body.put("goals_total", 0);
+        body.put("completed", false);
+        body.put("hints_used", 0);
+        body.put("penalties_count", 0);
+        body.put("frustration_streak", 0);
+        body.put("stuck", false);
+        send(exchange, 200, body);
+    }
+
+    private void summarize(HttpExchange exchange, String id) throws IOException {
+        if (forgettingEverySession || !sessions.containsKey(id)) {
+            send(exchange, 404, Map.of("message", "Unknown session"));
+            return;
+        }
+        var body = new HashMap<String, Object>();
+        body.put("schema_version", "1.0");
+        body.put("event", "grade_sync_prepared");
+        body.put("trigger", "session_summary");
+        body.put("conversation_id", id);
+        body.put("lab_score", 0);
+        body.put("completed", false);
+        body.put("goal_progress", Map.of());
+        body.put("hints_used", 0);
+        body.put("penalties_count", 0);
+        body.put("tokens_used", 0);
+        body.put("messages_count", 0);
+        body.put("frustration_streak", 0);
+        body.put("summary", "Test summary");
+        send(exchange, 200, body);
+    }
+
+    private void observe(HttpExchange exchange, String id) throws IOException {
+        if (forgettingEverySession || !sessions.containsKey(id)) {
+            send(exchange, 404, Map.of("message", "Unknown session"));
+            return;
+        }
+        send(exchange, 200, Map.of(
+                "conversation_id", id,
+                "lab_score", 0,
+                "goal_progress", List.of(),
+                "messages", new ArrayList<>(sessions.get(id)),
+                "prompt_scores", List.of(),
+                "grade_payload", null));
+    }
+    // --- NOWE END ---
 
     private static void send(HttpExchange exchange, int status, Object body) throws IOException {
         var bytes = JSON.writeValueAsBytes(body);

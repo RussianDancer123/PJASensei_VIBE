@@ -67,7 +67,13 @@ The plugin calls Spring directly with its access token, never the AI. `GET /api/
 ] }
 ```
 
-**`POST /api/student/assignments/{id}/tutor-session/messages`** sends a message and gives `{ "reply": "..." }`. `files` is optional and text-only. Put the file open in the editor first: for now the AI reads only that one, and only the paths of the others:
+**`GET /api/student/assignments/{id}/tutor-session`** gives live Sensei progress as the AI keeps it (`lab_score`, `goal_progress`, `completed`, optional `grade_payload`, …). Missing fields mean the AI did not send them — do not invent scores.
+
+**`POST /api/student/assignments/{id}/tutor-session/summary`** asks the AI for a `grade_payload` snapshot.
+
+Instructor (own Assignments only): **`GET /api/assignments/{id}/tutor-results`** → `{ assignmentId, avgLabScore, sessions[] }` with per-Student scores or empty when there is no session; **`GET /api/assignments/{id}/tutor-results/{studentSub}`** → observe (messages + prompt scores + grade_payload).
+
+**`POST /api/student/assignments/{id}/tutor-session/messages`** sends a message and gives `{ "reply": "..." }` plus any scoring fields the AI returned (`prompt_score`, `lab_score`, `goal_progress`, `penalty_applied`, …). `files` is optional and text-only. Put the file open in the editor first: for now the AI reads only that one, and only the paths of the others:
 
 ```json
 { "content": "...", "files": [{ "path": "...", "content": "..." }] }
