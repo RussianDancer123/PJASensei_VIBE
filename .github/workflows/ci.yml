@@ -1,0 +1,40 @@
+name: ci
+on:
+  pull_request:
+    branches: [master]
+  push:
+    branches: [prod]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: self-hosted
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./gradlew test --no-daemon
+
+  deploy:
+    if: github.ref == 'refs/heads/prod' && github.event_name == 'push'
+    needs: test
+    runs-on: self-hosted
+    defaults:
+      run:
+        working-directory: /home/doom/deploy/PJASensei_VIBE
+    steps:
+      - name: Update code
+        run: |
+          git fetch origin prod
+          git reset --hard origin/prod
+      - name: Build and start
+        run: docker compose up -d --build --remove-orphans
+      - name: Wait for Spring
+        run: |
+          for i in $(seq 1 30); do
+            docker compose ps spring --format '{{.Health}}' | grep -q healthy && exit 0
+            sleep 5
+          done
+          docker compose logs --tail=80 spring
+          exit 1
