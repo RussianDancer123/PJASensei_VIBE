@@ -372,62 +372,149 @@ html.dark .card-icon { background: var(--muted); color: var(--foreground); }
 .course-view {
   display: grid; gap: 1.5rem;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-areas: "title" "toc" "body";
+  grid-template-areas: "head" "toc" "body";
 }
 @media (min-width: 1024px) {
   main > .course-view {
-    grid-template-columns: 15rem minmax(0, 46rem);
-    grid-template-areas: "toc title" "toc body";
+    grid-template-columns: 16rem minmax(0, 48rem);
+    grid-template-areas: "head head" "toc body";
+    column-gap: 2.5rem;
   }
-  main > .course-view .course-toc { position: sticky; top: 5rem; align-self: start; }
+  main > .course-view .course-toc { position: sticky; top: 5.5rem; align-self: start; }
 }
-.course-title { grid-area: title; margin: 0; font-size: 2.25rem; line-height: 1.2; font-weight: 600; }
-.course-title.missing { font-size: 1rem; font-weight: 400; color: var(--muted-foreground); }
+
+/* A header like the cards and the home page: the icon, a big title, its ClassGroups. */
+.course-head { grid-area: head; display: flex; gap: 1rem; align-items: flex-start; }
+.course-head .card-icon { flex-shrink: 0; margin: 0.35rem 0 0; }
+.course-head .pill-row { margin-top: 0.75rem; }
+.course-title {
+  margin: 0; font-size: clamp(1.75rem, 4vw, 2.75rem); line-height: 1.15;
+  font-weight: 500; letter-spacing: -0.03em;
+}
+.course-title.missing { font-size: 1rem; font-weight: 400; letter-spacing: 0; color: var(--muted-foreground); }
+main > .course-view .course-head {
+  padding-bottom: 1.5rem; border-bottom: 1px solid var(--border);
+}
+
 .course-toc {
   grid-area: toc;
   border: 1px solid var(--border); border-radius: var(--radius);
-  background: color-mix(in srgb, var(--muted) 35%, var(--background));
-  padding: 0.75rem;
+  background: var(--card);
+  padding: 1rem;
 }
-.course-toc h2 { font-size: 0.75rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted-foreground); margin: 0 0 0.5rem; }
+.course-toc h2 { font-size: 0.75rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted-foreground); margin: 0 0 0.75rem; font-weight: 600; }
 .lesson-btn {
-  display: block; width: 100%; text-align: left;
-  padding: 0.4rem 0.65rem; border-radius: var(--radius);
-  font-size: 0.875rem; margin-bottom: 0.1rem;
+  display: flex; align-items: center; gap: 0.6rem; width: 100%; text-align: left;
+  padding: 0.45rem 0.6rem; border-radius: var(--radius);
+  font-size: 0.875rem; margin-bottom: 0.15rem;
+  transition: background .15s, color .15s;
 }
 .lesson-btn:hover { background: var(--accent); }
+.lesson-btn.active { background: #dc2626; color: #fff; }
+html.dark .lesson-btn.active { background: var(--primary); color: var(--primary-foreground); }
 
-.course-text { grid-area: body; font-size: 1.05rem; line-height: 1.75; max-width: 46rem; overflow-wrap: break-word; }
+/* Section numbers: the same red badge in the contents and beside each "##". */
+.section-num {
+  flex-shrink: 0;
+  min-width: 1.75rem; height: 1.75rem; padding: 0 0.3rem;
+  display: inline-grid; place-items: center;
+  border-radius: 0.375rem;
+  background: color-mix(in srgb, #dc2626 10%, transparent); color: #dc2626;
+  font-size: 0.75rem; font-weight: 600; font-variant-numeric: tabular-nums;
+}
+html.dark .section-num { background: var(--muted); color: var(--foreground); }
+.lesson-btn.active .section-num { background: rgb(255 255 255 / 0.2); color: inherit; }
+
+.course-text { grid-area: body; font-size: 1.0625rem; line-height: 1.75; max-width: 48rem; overflow-wrap: break-word; counter-reset: section; }
 .course-text > :first-child { margin-top: 0; }
-.course-text h1 { font-size: 2.25rem; line-height: 1.2; font-weight: 600; margin: 0 0 1rem; }
+.course-text h1 { font-size: 2.25rem; line-height: 1.2; font-weight: 500; letter-spacing: -0.03em; margin: 0 0 1rem; }
 .course-text h2 {
-  font-size: 1.5rem; font-weight: 600; margin: 2.5rem 0 0.75rem;
-  padding-bottom: 0.35rem; border-bottom: 1px solid var(--border); scroll-margin-top: 5rem;
+  display: flex; align-items: center; gap: 0.75rem;
+  font-size: 1.6rem; font-weight: 500; letter-spacing: -0.02em; line-height: 1.25;
+  margin: 3rem 0 1rem; scroll-margin-top: 5.5rem;
 }
-.course-text h3 { font-size: 1.2rem; font-weight: 600; margin: 1.75rem 0 0.5rem; }
-.course-text p, .course-text ul, .course-text ol { margin: 0 0 1rem; }
-.course-text li { margin: 0.25rem 0; }
+.course-text h2::before {
+  counter-increment: section;
+  content: counter(section, decimal-leading-zero);
+  flex-shrink: 0;
+  width: 2.5rem; height: 2.5rem; display: grid; place-items: center;
+  border-radius: 0.5rem;
+  background: color-mix(in srgb, #dc2626 10%, transparent); color: #dc2626;
+  font-size: 0.95rem; font-weight: 600; letter-spacing: 0;
+}
+html.dark .course-text h2::before { background: var(--muted); color: var(--foreground); }
+.course-text h3 { font-size: 1.2rem; font-weight: 500; margin: 2rem 0 0.5rem; }
+.course-text p, .course-text ul, .course-text ol { margin: 0 0 1.1rem; }
+.course-text ul, .course-text ol { padding-left: 1.4rem; }
+.course-text li { margin: 0.35rem 0; padding-left: 0.25rem; }
+.course-text li::marker { color: #dc2626; font-weight: 600; }
+html.dark .course-text li::marker { color: var(--muted-foreground); }
+.course-text a { color: #dc2626; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+html.dark .course-text a { color: var(--foreground); }
+.course-text strong { font-weight: 600; }
 .course-text :not(pre) > code {
-  background: var(--muted); border: 1px solid var(--border); border-radius: 0.3rem;
-  padding: 0.05rem 0.35rem; font-size: 0.9em;
+  background: var(--accent); color: #b91c1c;
+  border: 1px solid color-mix(in srgb, #dc2626 18%, transparent); border-radius: 0.3rem;
+  padding: 0.05rem 0.35rem; font-size: 0.875em;
 }
-.course-text pre {
-  background: var(--code-bg); color: var(--code-fg);
+html.dark .course-text :not(pre) > code { background: var(--muted); color: var(--foreground); border-color: var(--border); }
+
+/* A code block gets a bar with its language and a copy button, like the clone command. */
+.code-block {
+  margin: 0 0 1.5rem;
   border: 1px solid var(--border); border-radius: var(--radius);
-  padding: 1rem; margin: 0 0 1.25rem;
-  overflow-x: auto; white-space: pre; font-size: 0.9rem; line-height: 1.55;
+  background: var(--code-bg); overflow: hidden;
+}
+.code-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;
+  padding: 0.35rem 0.5rem 0.35rem 0.9rem;
+  border-bottom: 1px solid var(--border);
+  background: var(--muted);
+  font-size: 0.75rem; color: var(--muted-foreground);
+  text-transform: uppercase; letter-spacing: .04em; font-weight: 600;
+}
+.code-copy {
+  padding: 0.2rem 0.6rem; border-radius: 0.375rem;
+  border: 1px solid var(--border); background: var(--card);
+  font-size: 0.75rem; text-transform: none; letter-spacing: 0; font-weight: 500; color: var(--foreground);
+}
+.code-copy:hover { background: var(--accent); }
+.course-text pre {
+  margin: 0; padding: 1rem 1.1rem;
+  background: none; color: var(--code-fg);
+  overflow-x: auto; white-space: pre; font-size: 0.9rem; line-height: 1.6;
 }
 .course-text pre code { white-space: pre; overflow-wrap: normal; background: none; padding: 0; }
+
 .course-text blockquote {
-  margin: 0 0 1.25rem; padding: 0.75rem 1rem;
-  border-left: 4px solid #dc2626; border-radius: 0 var(--radius) var(--radius) 0;
+  position: relative;
+  margin: 0 0 1.5rem; padding: 0.9rem 1.1rem 0.9rem 3rem;
+  border: 1px solid color-mix(in srgb, #dc2626 20%, transparent);
+  border-left: 4px solid #dc2626; border-radius: var(--radius);
   background: var(--accent);
 }
-html.dark .course-text blockquote { border-left-color: var(--foreground); }
+.course-text blockquote::before {
+  content: "!";
+  position: absolute; left: 0.9rem; top: 1rem;
+  width: 1.3rem; height: 1.3rem; display: grid; place-items: center;
+  border-radius: 999px; background: #dc2626; color: #fff;
+  font-size: 0.8rem; font-weight: 700; line-height: 1;
+}
+html.dark .course-text blockquote { border-color: var(--border); border-left-color: var(--foreground); }
+html.dark .course-text blockquote::before { background: var(--foreground); color: var(--background); }
 .course-text blockquote > :last-child { margin-bottom: 0; }
-.course-text table { border-collapse: collapse; margin: 0 0 1.25rem; }
-.course-text th, .course-text td { border: 1px solid var(--border); padding: 0.35rem 0.65rem; }
-.course-text img { max-width: 100%; }
+.course-text table { border-collapse: collapse; margin: 0 0 1.5rem; }
+.course-text th, .course-text td { border: 1px solid var(--border); padding: 0.4rem 0.75rem; }
+.course-text th { background: var(--muted); font-weight: 500; }
+.course-text img { max-width: 100%; border-radius: var(--radius); }
+.course-text hr { border: 0; border-top: 1px solid var(--border); margin: 2rem 0; }
+
+/* The file picker as one of the page's own buttons. */
+.file-pick { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 1rem; }
+.file-pick input[type="file"] { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.file-pick .ghost { cursor: pointer; margin: 0; font-weight: 500; }
+.file-pick input[type="file"]:focus-visible + .ghost { outline: 2px solid #dc2626; outline-offset: 2px; }
+.file-name { font-size: 0.875rem; color: var(--muted-foreground); }
 
 /* highlight.js tokens, in the page's own colours for both themes */
 :root {
@@ -451,7 +538,6 @@ html.dark {
 .course-editor { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr); }
 @media (min-width: 1024px) { .course-editor { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; } }
 .course-editor textarea { font-family: var(--mono); font-size: 0.875rem; line-height: 1.5; min-height: 24rem; }
-.course-editor input[type="file"] { margin-bottom: 1rem; }
 .course-preview { max-height: calc(100vh - 7rem); overflow: auto; position: sticky; top: 5rem; }
 @media (max-width: 1023px) { .course-preview { position: static; max-height: none; } }
 .group-checks { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; margin-bottom: 1rem; }

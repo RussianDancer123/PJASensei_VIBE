@@ -255,19 +255,32 @@
         </main>
 
         <!-- COURSE (the same markup as the preview of "Dodaj kurs") -->
-        <main class="shell-main page" x-show="view === 'course'">
+        <main class="shell-main page" x-show="view === 'course'" @scroll.window.throttle.100ms="trackSection()">
           <button class="back" @click="showCourses">← Kursy</button>
           <p x-show="courseError" role="alert" x-text="courseError"></p>
           <template x-if="openedCourse">
             <article class="course-view">
-              <h1 class="course-title" x-html="openedCourse.titleHtml"></h1>
+              <header class="course-head">
+                <div class="card-icon">📘</div>
+                <div>
+                  <h1 class="course-title" x-html="openedCourse.titleHtml"></h1>
+                  <span class="pill-row">
+                    <template x-for="classGroup in openedCourse.classGroups" :key="classGroup">
+                      <span class="pill" x-text="classGroup"></span>
+                    </template>
+                  </span>
+                </div>
+              </header>
               <nav class="course-toc" x-show="openedCourse.toc.length > 0" aria-label="Spis treści">
                 <h2>Spis treści</h2>
                 <template x-for="section in openedCourse.toc" :key="section.id">
-                  <button type="button" class="lesson-btn" @click="scrollToSection(section.id)" x-text="section.text"></button>
+                  <button type="button" class="lesson-btn" :class="activeSection === section.id && 'active'"
+                          @click="scrollToSection(section.id)">
+                    <span class="section-num" x-text="section.number"></span><span x-text="section.text"></span>
+                  </button>
                 </template>
               </nav>
-              <div class="course-text" x-html="openedCourse.html"></div>
+              <div class="course-text" x-html="openedCourse.html" @click="copyCode($event)"></div>
             </article>
           </template>
         </main>
@@ -701,7 +714,7 @@
                 <tr>
                   <td><pre x-text="entry.snippet"></pre></td>
                   <td>
-                    <div class="course-text" x-html="entry.html"></div>
+                    <div class="course-text" x-html="entry.html" @click="copyCode($event)"></div>
                     <p class="hint" x-text="entry.note"></p>
                   </td>
                 </tr>
@@ -711,8 +724,12 @@
 
           <form class="course-editor" @submit.prevent="saveCourse">
             <div class="card">
-              <label for="course-file">Plik .md</label>
-              <input id="course-file" type="file" accept=".md,.markdown,text/markdown,text/plain" @change="loadCourseFile($event)">
+              <label>Plik .md</label>
+              <div class="file-pick">
+                <input id="course-file" type="file" accept=".md,.markdown,text/markdown,text/plain" @change="loadCourseFile($event)">
+                <label for="course-file" class="ghost">📄 Wybierz plik</label>
+                <span class="file-name" x-text="courseFileName || 'albo wklej Markdown poniżej'"></span>
+              </div>
               <label for="course-markdown">Markdown</label>
               <textarea id="course-markdown" rows="22" spellcheck="false" x-model="courseMarkdown"
                         @input.debounce.500ms="updateCoursePreview()"
@@ -737,15 +754,19 @@
             <div class="card course-preview" aria-live="polite">
               <p class="hint" style="margin-top:0">Podgląd</p>
               <article class="course-view">
-                <h1 class="course-title" x-html="coursePreview.titleHtml || 'Brak tytułu: zacznij od „# Tytuł”'"
-                    :class="!coursePreview.title && 'missing'"></h1>
+                <header class="course-head">
+                  <h1 class="course-title" x-html="coursePreview.titleHtml || 'Brak tytułu: zacznij od „# Tytuł”'"
+                      :class="!coursePreview.title && 'missing'"></h1>
+                </header>
                 <nav class="course-toc" x-show="coursePreview.toc.length > 0" aria-label="Spis treści">
                   <h2>Spis treści</h2>
                   <template x-for="section in coursePreview.toc" :key="section.id">
-                    <button type="button" class="lesson-btn" @click="scrollToSection(section.id)" x-text="section.text"></button>
+                    <button type="button" class="lesson-btn" @click="scrollToSection(section.id)">
+                      <span class="section-num" x-text="section.number"></span><span x-text="section.text"></span>
+                    </button>
                   </template>
                 </nav>
-                <div class="course-text" x-html="coursePreview.html"></div>
+                <div class="course-text" x-html="coursePreview.html" @click="copyCode($event)"></div>
               </article>
             </div>
           </form>

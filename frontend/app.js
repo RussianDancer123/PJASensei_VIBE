@@ -88,15 +88,50 @@ function readCourse(markdown, knownTitle = null, idPrefix = "sekcja") {
   container.innerHTML = DOMPurify.sanitize(marked.parser(tokens));
   const toc = [...container.querySelectorAll("h2")].map((section, index) => {
     section.id = `${idPrefix}-${index + 1}`;
-    return { id: section.id, text: section.textContent };
+    // The same number the page draws beside the heading (style.css, .course-text h2::before).
+    return { id: section.id, number: String(index + 1).padStart(2, "0"), text: section.textContent };
   });
   highlightCode(container);
   const titleHtml = title === null ? "" : DOMPurify.sanitize(marked.parseInline(title));
   return { title, titleHtml, html: container.innerHTML, toc };
 }
 
+// Colours each code block and puts it under a bar with its language and a copy button. Runs after
+// DOMPurify, on text highlight.js escapes itself, so the bar is the page's own markup.
 function highlightCode(container) {
-  container.querySelectorAll("pre code").forEach((code) => hljs.highlightElement(code));
+  container.querySelectorAll("pre > code").forEach((code) => {
+    const language = [...code.classList].find((name) => name.startsWith("language-"))?.slice("language-".length);
+    hljs.highlightElement(code);
+    const pre = code.parentElement;
+    const block = document.createElement("div");
+    block.className = "code-block";
+    const head = document.createElement("div");
+    head.className = "code-head";
+    const label = document.createElement("span");
+    label.textContent = language || "kod";
+    const copy = document.createElement("button");
+    copy.type = "button";
+    copy.className = "code-copy";
+    copy.textContent = "Kopiuj";
+    head.append(label, copy);
+    pre.replaceWith(block);
+    block.append(head, pre);
+  });
+}
+
+// One listener on a Course's text serves every copy button in it, whatever x-html put there.
+async function copyCode(event) {
+  const button = event.target.closest(".code-copy");
+  if (!button) {
+    return;
+  }
+  try {
+    await navigator.clipboard.writeText(button.closest(".code-block").querySelector("pre").textContent);
+    button.textContent = "Skopiowano";
+  } catch {
+    button.textContent = "Nie udało się";
+  }
+  setTimeout(() => (button.textContent = "Kopiuj"), 1500);
 }
 
 // Each snippet is shown as typed and as it renders in a Course.
@@ -142,6 +177,8 @@ document.addEventListener("alpine:init", () => {
     courses: [],
     myCourses: [],
     openedCourse: null,
+    activeSection: null,
+    courseFileName: null,
     courseError: null,
     courseMessage: null,
     // The "Dodaj kurs" form; its preview is redrawn a moment after the last change.
@@ -275,11 +312,35 @@ document.addEventListener("alpine:init", () => {
           throw new Error(await reasonFrom(response));
         }
         const course = await response.json();
-        this.openedCourse = { id: course.id, ...readCourse(course.markdown, course.title) };
+        const listed = this.courses.find((c) => c.id === course.id);
+        this.openedCourse = {
+          id: course.id,
+          classGroups: listed?.classGroups ?? [],
+          ...readCourse(course.markdown, course.title),
+        };
+        this.activeSection = this.openedCourse.toc[0]?.id ?? null;
+        window.scrollTo({ top: 0 });
       } catch (error) {
         this.courseError = error.message;
       }
     },
+
+    // Marks in the contents the last section whose heading has passed under the sticky nav.
+    trackSection() {
+      if (this.view !== "course" || !this.openedCourse) {
+        return;
+      }
+      let current = this.openedCourse.toc[0]?.id ?? null;
+      for (const section of this.openedCourse.toc) {
+        const heading = document.getElementById(section.id);
+        if (heading && heading.getBoundingClientRect().top <= 120) {
+          current = section.id;
+        }
+      }
+      this.activeSection = current;
+    },
+
+    copyCode,
 
     scrollToSection(id) {
       document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -317,6 +378,7 @@ document.addEventListener("alpine:init", () => {
         return;
       }
       this.courseMarkdown = await file.text();
+      this.courseFileName = file.name;
       this.updateCoursePreview();
     },
 
@@ -337,6 +399,7 @@ document.addEventListener("alpine:init", () => {
         }
         const title = this.coursePreview.title;
         this.courseMarkdown = "";
+        this.courseFileName = null;
         this.courseClassGroups = [];
         this.updateCoursePreview();
         await this.reloadCourses();
@@ -894,6 +957,8 @@ document.addEventListener("alpine:init", () => {
       this.courseError = null;
       this.courseMessage = null;
       this.courseMarkdown = "";
+      this.courseFileName = null;
+      this.activeSection = null;
       this.courseClassGroups = [];
       this.updateCoursePreview();
       this.courseFormError = null;
