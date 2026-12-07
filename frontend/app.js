@@ -159,10 +159,45 @@ function readTheme() {
   return matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 }
 
+function detectSshOs() {
+  const ua = navigator.userAgent.toLowerCase();
+  if (ua.includes("win")) return "windows";
+  if (ua.includes("mac")) return "mac";
+  return "linux";
+}
+
 function applyTheme(theme) {
   document.documentElement.classList.toggle("dark", theme === "dark");
   localStorage.setItem(THEME_KEY, theme);
 }
+
+function observeReveals() {
+  const nodes = [...document.querySelectorAll(".reveal:not(.in)")];
+  if (!nodes.length) {
+    return;
+  }
+  if (!("IntersectionObserver" in window)) {
+    nodes.forEach((node) => node.classList.add("in"));
+    return;
+  }
+  const observer = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        if (entry.isIntersecting) {
+          entry.target.classList.add("in");
+          observer.unobserve(entry.target);
+        }
+      }
+    },
+    { threshold: 0.16, rootMargin: "0px 0px -8% 0px" },
+  );
+  nodes.forEach((node) => observer.observe(node));
+}
+
+document.addEventListener("DOMContentLoaded", observeReveals);
+document.addEventListener("alpine:initialized", () => {
+  queueMicrotask(observeReveals);
+});
 
 document.addEventListener("alpine:init", () => {
   Alpine.data("session", () => ({
@@ -190,6 +225,10 @@ document.addEventListener("alpine:init", () => {
     savingCourse: false,
     cheatSheet: CHEAT_SHEET,
     sshModal: false,
+    sshMode: "wizard", // "wizard" | "manage"
+    sshStep: 1,
+    sshOs: detectSshOs(),
+    copiedCmd: null,
     classGroups: [],
     refreshFailures: [],
     refreshing: false,
@@ -255,11 +294,11 @@ document.addEventListener("alpine:init", () => {
     },
 
     get isInstructor() {
-      return this.me?.roles.includes("INSTRUCTOR");
+      return this.me?.roles?.includes("INSTRUCTOR");
     },
 
     get isStudent() {
-      return this.me?.roles.includes("STUDENT");
+      return this.me?.roles?.includes("STUDENT");
     },
 
     get navTitle() {
@@ -270,9 +309,69 @@ document.addEventListener("alpine:init", () => {
       return "Samurai";
     },
 
+    get sshGenerateCommand() {
+      if (this.sshOs === "windows") {
+        return "ssh-keygen -t ed25519 -C \"twoj@email.edu.pl\"";
+      }
+      return "ssh-keygen -t ed25519 -C \"twoj@email.edu.pl\"";
+    },
+
+    get sshGenerateHint() {
+      if (this.sshOs === "windows") {
+        return "Otwórz PowerShell lub Windows Terminal. Enter potwierdza domyślną ścieżkę; hasło do klucza jest opcjonalne.";
+      }
+      if (this.sshOs === "mac") {
+        return "Otwórz Terminal (Spotlight → Terminal). Enter potwierdza domyślną ścieżkę (~/.ssh/id_ed25519).";
+      }
+      return "Otwórz terminal. Enter potwierdza domyślną ścieżkę (~/.ssh/id_ed25519). Hasło do klucza jest opcjonalne, ale zalecane.";
+    },
+
+    get sshCopyCommand() {
+      if (this.sshOs === "windows") {
+        return "Get-Content $env:USERPROFILE\\.ssh\\id_ed25519.pub | Set-Clipboard";
+      }
+      if (this.sshOs === "mac") {
+        return "pbcopy < ~/.ssh/id_ed25519.pub";
+      }
+      return "cat ~/.ssh/id_ed25519.pub";
+    },
+
     toggleTheme() {
       this.theme = this.theme === "dark" ? "light" : "dark";
       applyTheme(this.theme);
+    },
+
+    sshStepClass(step) {
+      if (this.sshStep === step) return "active";
+      if (this.sshStep > step) return "done";
+      return "";
+    },
+
+    startSshWizard() {
+      this.sshMode = "wizard";
+      this.sshStep = 1;
+      this.keyMessage = null;
+      this.keyError = null;
+      this.publicKey = "";
+      this.copiedCmd = null;
+    },
+
+    closeSshModal() {
+      this.sshModal = false;
+      this.copiedCmd = null;
+    },
+
+    async copySshCommand(text) {
+      const which = text === this.sshGenerateCommand ? "generate" : "copy";
+      try {
+        await navigator.clipboard.writeText(text);
+        this.copiedCmd = which;
+        setTimeout(() => {
+          if (this.copiedCmd === which) this.copiedCmd = null;
+        }, 1500);
+      } catch {
+        this.keyError = "Nie udało się skopiować. Zaznacz komendę ręcznie.";
+      }
     },
 
     goHome() {
@@ -447,7 +546,16 @@ document.addEventListener("alpine:init", () => {
       this.keyMessage = null;
       this.keyError = null;
       this.keysLoaded = false;
-      this.loadKeys();
+      this.copiedCmd = null;
+      this.publicKey = "";
+      this.sshOs = detectSshOs();
+      this.loadKeys().then(() => {
+        if (this.keys.length > 0) {
+          this.sshMode = "manage";
+        } else {
+          this.startSshWizard();
+        }
+      });
     },
 
     goalTone(status) {
@@ -775,12 +883,19 @@ document.addEventListener("alpine:init", () => {
           throw new Error(await reasonFrom(response));
         }
         this.publicKey = "";
-        this.keyMessage = "Key added.";
+        this.keyMessage = "Klucz dodany.";
         await this.loadKeys();
       } catch (error) {
         this.keyError = error.message;
       } finally {
         this.registeringKey = false;
+      }
+    },
+
+    async registerKeyFromWizard() {
+      await this.registerKey();
+      if (!this.keyError && this.keys.length > 0) {
+        this.keyMessage = "Klucz dodany. Możesz zamknąć kreator i użyć Clone przy Assignmentcie.";
       }
     },
 
@@ -851,6 +966,7 @@ document.addEventListener("alpine:init", () => {
 
     async init() {
       applyTheme(this.theme);
+      this.$watch("view", () => queueMicrotask(observeReveals));
       try {
         if (EMBEDDED) {
           await this.connectToPlugin();
@@ -862,6 +978,7 @@ document.addEventListener("alpine:init", () => {
         this.error = error.message;
       } finally {
         this.loading = false;
+        queueMicrotask(observeReveals);
       }
     },
 
@@ -975,6 +1092,9 @@ document.addEventListener("alpine:init", () => {
       this.updateCoursePreview();
       this.courseFormError = null;
       this.sshModal = false;
+      this.sshMode = "wizard";
+      this.sshStep = 1;
+      this.copiedCmd = null;
       this.copiedKey = null;
       this.publicKey = "";
       this.keyMessage = null;

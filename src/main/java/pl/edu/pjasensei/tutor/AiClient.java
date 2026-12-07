@@ -3,6 +3,7 @@ package pl.edu.pjasensei.tutor;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.http.client.ClientHttpRequestFactoryBuilder;
 import org.springframework.boot.http.client.HttpClientSettings;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
@@ -15,6 +16,8 @@ import tools.jackson.databind.node.ObjectNode;
  * Spring's only way to the AI, which nothing else may reach, and the only place that knows the AI's JSON:
  * the plugin keeps {@code content}, {@code files}, {@code cloud}, {@code reply} and the roles {@code student} and
  * {@code tutor}. {@code cloud} has the same name for the AI. Every call may throw a {@link RestClientException}.
+ *
+ * <p>Forwards the caller's Cognito (or mock IdP) Bearer JWT so the AI can verify it against the same JWKS.
  */
 @Component
 @EnableConfigurationProperties(TutorProperties.class)
@@ -49,10 +52,11 @@ class AiClient {
                 .build();
     }
 
-    String createSession() {
+    String createSession(String accessToken) {
         var session = http.post()
                 .uri("/conversations")
                 .contentType(MediaType.APPLICATION_JSON)
+                .header(HttpHeaders.AUTHORIZATION, bearer(accessToken))
                 .body(NEW_SESSION)
                 .retrieve()
                 .body(JsonNode.class);
@@ -63,13 +67,14 @@ class AiClient {
         return id;
     }
 
-    JsonNode sendMessage(String session, byte[] message) {
+    JsonNode sendMessage(String session, byte[] message, String accessToken) {
         var question = (ObjectNode) JSON.readTree(message);
         question.set("question", question.remove("content"));
         filesToCodeContext(question);
         var answer = http.post()
                 .uri("/conversations/{id}/messages", session)
                 .contentType(MediaType.APPLICATION_JSON)
+                .header(HttpHeaders.AUTHORIZATION, bearer(accessToken))
                 .body(JSON.writeValueAsBytes(question))
                 .retrieve()
                 .body(JsonNode.class);
@@ -98,8 +103,12 @@ class AiClient {
         }
     }
 
-    JsonNode history(String session) {
-        var answer = http.get().uri("/conversations/{id}/messages", session).retrieve().body(JsonNode.class);
+    JsonNode history(String session, String accessToken) {
+        var answer = http.get()
+                .uri("/conversations/{id}/messages", session)
+                .header(HttpHeaders.AUTHORIZATION, bearer(accessToken))
+                .retrieve()
+                .body(JsonNode.class);
         if (answer == null || !answer.path("messages").isArray()) {
             throw new RestClientException("The AI answered for a history without messages.");
         }
@@ -109,5 +118,9 @@ class AiClient {
             }
         }
         return answer;
+    }
+
+    private static String bearer(String accessToken) {
+        return "Bearer " + accessToken;
     }
 }

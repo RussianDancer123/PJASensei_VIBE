@@ -12,6 +12,9 @@
       }
     })();
   </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Shippori+Mincho:wght@500;600;700&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
   <script defer src="/app.js"></script>
   <script src="/vendor/marked-15.0.12.min.js"></script>
   <script src="/vendor/dompurify-3.2.6.min.js"></script>
@@ -30,8 +33,13 @@
         <div class="compact-brand">
           <p class="mark"><span>悟</span> Samurai</p>
           <div style="display:flex;gap:0.35rem;align-items:center">
-            <button class="btn-icon" @click="toggleTheme" :title="theme === 'dark' ? 'Jasny motyw' : 'Ciemny motyw'" x-text="theme === 'dark' ? '☀' : '☾'"></button>
-            <button class="btn-icon" @click="sshModal = true" title="Klucz SSH">🔑</button>
+            <button class="btn-icon" @click="toggleTheme" :title="theme === 'dark' ? 'Jasny motyw' : 'Ciemny motyw'" :aria-label="theme === 'dark' ? 'Jasny motyw' : 'Ciemny motyw'">
+              <svg x-show="theme === 'dark'" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+              <svg x-show="theme !== 'dark'" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 14.5A8.5 8.5 0 0 1 9.5 3 7 7 0 1 0 21 14.5z"/></svg>
+            </button>
+            <button class="btn-icon" @click="openSshModal" title="Klucz SSH" aria-label="Klucz SSH">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="M11.5 12.5 21 3M16 7l2.5 2.5M18.5 4.5 21 7"/></svg>
+            </button>
             <button class="btn-ghost btn" x-show="isInstructor" @click="view = 'instructor'" style="font-size:0.75rem;padding:0.25rem 0.5rem">Panel</button>
           </div>
         </div>
@@ -137,9 +145,16 @@
               <a class="nav-link hide-sm" href="#o-nas">O nas</a>
               <span class="who-chip" x-text="me.displayName || me.username"></span>
               <div class="nav-divider hide-sm"></div>
-              <button class="btn-icon" @click="toggleTheme" :title="theme === 'dark' ? 'Jasny motyw' : 'Ciemny motyw'" x-text="theme === 'dark' ? '☀' : '☾'"></button>
-              <button class="btn-icon" @click="openSshModal" title="Klucz SSH">🔑</button>
-              <button class="btn-icon" @click="signOut" title="Wyloguj">⏻</button>
+              <button class="btn-icon" @click="toggleTheme" :title="theme === 'dark' ? 'Jasny motyw' : 'Ciemny motyw'" :aria-label="theme === 'dark' ? 'Jasny motyw' : 'Ciemny motyw'">
+                <svg x-show="theme === 'dark'" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+                <svg x-show="theme !== 'dark'" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 14.5A8.5 8.5 0 0 1 9.5 3 7 7 0 1 0 21 14.5z"/></svg>
+              </button>
+              <button class="btn-icon" @click="openSshModal" title="Klucz SSH" aria-label="Klucz SSH">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="M11.5 12.5 21 3M16 7l2.5 2.5M18.5 4.5 21 7"/></svg>
+              </button>
+              <button class="btn-icon" @click="signOut" title="Wyloguj" aria-label="Wyloguj">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 7V5a2 2 0 0 1 2-2h7v18h-7a2 2 0 0 1-2-2v-2M15 12H3M6 9l-3 3 3 3"/></svg>
+              </button>
             </div>
           </div>
         </nav>
@@ -147,55 +162,64 @@
         <!-- HOME -->
         <main class="shell-main" x-show="view === 'home'">
           <section class="hero">
+            <p class="hero-kicker">Samurai · odwrócona klasa</p>
             <h1>Naucz się programowania<span class="accent">z odwróconą klasą</span></h1>
-            <p>Interaktywne kursy programowania z AI asystentem. Ucz się w swoim tempie, praktykuj na prawdziwych projektach.</p>
+            <p>Kursy, własne repozytoria i sokratyczny tutor Sensei — praca w Twoim tempie, na prawdziwym kodzie.</p>
             <div class="hero-cta">
-              <button class="btn btn-primary" @click="showCourses">Zobacz kursy →</button>
+              <button class="btn btn-primary" @click="showCourses">Zobacz kursy</button>
               <button class="btn btn-outline" @click="showExercises">Przeglądaj ćwiczenia</button>
             </div>
           </section>
+          <div class="ink-line" aria-hidden="true"></div>
           <section class="features">
+            <div class="features-intro reveal">
+              <h2>Ścieżka zamiast wykładu</h2>
+              <p>Jedna platforma: materiał, zadanie w git i tutor, który pyta zamiast podawać gotowiec.</p>
+            </div>
             <div class="features-grid">
-              <div class="feature">
-                <div class="feature-icon">⚡</div>
+              <div class="feature reveal reveal-delay-1">
+                <div class="feature-index">壱 · 01</div>
                 <h3>Interaktywna nauka</h3>
-                <p>Praktyczne przykłady i ćwiczenia w każdej lekcji</p>
+                <p>Kursy w Markdown i ćwiczenia oparte o publiczne repozytoria — od razu w Twoim IDE.</p>
               </div>
-              <div class="feature">
-                <div class="feature-icon">🤖</div>
-                <h3>AI Asystent</h3>
-                <p>Otrzymuj natychmiastową pomoc i wyjaśnienia</p>
+              <div class="feature reveal reveal-delay-2">
+                <div class="feature-index">弐 · 02</div>
+                <h3>Sensei AI</h3>
+                <p>Asystent prowadzi dialog sokratyczny: naprowadza, nie oddaje rozwiązania za Ciebie.</p>
               </div>
-              <div class="feature">
-                <div class="feature-icon">🏆</div>
-                <h3>Śledź postępy</h3>
-                <p>Każde ćwiczenie oznaczone jako oddane lub do oddania</p>
+              <div class="feature reveal reveal-delay-3">
+                <div class="feature-index">参 · 03</div>
+                <h3>Widoczny postęp</h3>
+                <p>Status oddania, cele labu i wynik Sensei w jednym miejscu dla Ciebie i wykładowcy.</p>
               </div>
             </div>
           </section>
           <section class="practice" id="o-nas">
-            <h2>Praktyka czyni mistrza</h2>
-            <p>Ćwicz programowanie na gotowych zadaniach z repozytoriów</p>
-            <div class="practice-grid">
+            <div class="practice-head reveal">
+              <h2>Praktyka czyni mistrza</h2>
+              <p>Trzy kroki od Assignmentu do lokalnego gita — bez zgadywania, gdzie wkleić klucz.</p>
+            </div>
+            <div class="practice-grid reveal">
               <div>
-                <div class="practice-stat-num">✓</div>
-                <h3>Clone z SSH</h3>
-                <p class="empty">Sklonuj Assignment do swojego środowiska</p>
-              </div>
-              <div>
-                <div class="practice-stat-num">🔑</div>
+                <div class="practice-stat-num">一</div>
                 <h3>Klucz SSH</h3>
-                <p class="empty">Wklej klucz publiczny raz — git działa lokalnie</p>
+                <p class="empty">Dodaj klucz publiczny raz. Kreator prowadzi Cię komendą po komendzie.</p>
               </div>
               <div>
-                <div class="practice-stat-num">📋</div>
+                <div class="practice-stat-num">二</div>
+                <h3>Clone z SSH</h3>
+                <p class="empty">Sklonuj Assignment do swojego środowiska i pracuj jak przy zwykłym repozytorium.</p>
+              </div>
+              <div>
+                <div class="practice-stat-num">三</div>
                 <h3>Status oddania</h3>
-                <p class="empty">Oznacz ćwiczenie jako skończone po oddaniu</p>
+                <p class="empty">Oznacz ćwiczenie jako skończone, gdy praca jest gotowa do sprawdzenia.</p>
               </div>
             </div>
-            <button class="btn btn-outline" @click="showExercises" style="border-color:#dc2626;color:#dc2626">Zobacz wszystkie ćwiczenia</button>
+            <button class="btn btn-outline" @click="openSshModal">Otwórz kreator klucza SSH</button>
+            <button class="btn btn-primary" @click="showExercises" style="margin-left:0.65rem">Zobacz ćwiczenia</button>
           </section>
-          <footer class="site-footer">© 2026 Samurai. Platforma edukacyjna dla odwróconej klasy.</footer>
+          <footer class="site-footer">© 2026 Samurai · platforma odwróconej klasy</footer>
         </main>
 
         <!-- COURSES -->
@@ -213,7 +237,7 @@
               <div class="card-grid cols-3">
                 <template x-for="course in courses" :key="course.id">
                   <button type="button" class="card" @click="openCourse(course.id)">
-                    <div class="card-icon">📘</div>
+                    <div class="card-icon">書</div>
                     <h3 x-text="course.title"></h3>
                     <div class="card-meta">
                       <span class="pill-row">
@@ -262,7 +286,7 @@
           <template x-if="openedCourse">
             <article class="course-view">
               <header class="course-head">
-                <div class="card-icon">📘</div>
+                <div class="card-icon">書</div>
                 <div>
                   <h1 class="course-title" x-html="openedCourse.titleHtml"></h1>
                   <span class="pill-row">
@@ -308,10 +332,8 @@
                     <div class="exercise-list">
                       <template x-for="assignment in group.items" :key="assignment.id">
                         <button type="button" class="exercise-card" @click="openItem('mine', assignment.id)">
-                          <span class="pill" :class="assignment.finished ? 'pill-ok' : 'pill-pending'">
-                            <span x-text="assignment.finished ? '✓' : '○'"></span>
-                            <span x-text="assignment.finished ? 'Oddane' : 'Do oddania'"></span>
-                          </span>
+                          <span class="pill" :class="assignment.finished ? 'pill-ok' : 'pill-pending'"
+                                x-text="assignment.finished ? 'Oddane' : 'Do oddania'"></span>
                           <h3 x-text="splitTitle(assignment.title).name"></h3>
                           <p class="desc">Assignment z repozytorium — otwórz, aby zobaczyć README, sklonować i oznaczyć jako oddane.</p>
                           <div class="meta">
@@ -380,7 +402,7 @@
               <p x-show="preview.readme === null">To Assignment nie ma README.</p>
               <div class="actions-row">
                 <button class="primary" @click="getRepository">Clone</button>
-                <button class="ghost" @click="openSshModal" title="Wklej klucz SSH">🔑 Klucz SSH</button>
+                <button class="ghost" @click="openSshModal" title="Wklej klucz SSH">Klucz SSH</button>
                 <label class="finished"><input type="checkbox" :checked="preview.finished"
                                                @change="setFinished($event)"> Oddane</label>
               </div>
@@ -571,14 +593,14 @@
         <!-- INSTRUCTOR PANEL -->
         <main class="shell-main page" x-show="view === 'instructor' && isInstructor">
           <div class="tabs">
-            <button type="button" class="tab" :class="instructorTab === 'courses' && 'active'" @click="instructorTab = 'courses'">📘 Kursy</button>
-            <button type="button" class="tab" :class="instructorTab === 'exercises' && 'active'" @click="instructorTab = 'exercises'">💻 Ćwiczenia</button>
+            <button type="button" class="tab" :class="instructorTab === 'courses' && 'active'" @click="instructorTab = 'courses'">Kursy</button>
+            <button type="button" class="tab" :class="instructorTab === 'exercises' && 'active'" @click="instructorTab = 'exercises'">Ćwiczenia</button>
           </div>
 
           <div x-show="instructorTab === 'courses'">
             <div class="section-bar">
               <h2>Zarządzanie kursami</h2>
-              <button class="btn btn-primary" @click="showAddCourse">＋ Dodaj kurs</button>
+              <button class="btn btn-primary" @click="showAddCourse">Dodaj kurs</button>
             </div>
             <p class="hint" style="margin-bottom:1.25rem">
               Kurs to tekst w Markdown dla wybranych grup. Studenci tych grup czytają go w zakładce Kursy. Zapisanego kursu nie da się edytować: usuń go i dodaj ponownie.
@@ -605,7 +627,7 @@
           <div x-show="instructorTab === 'exercises'">
             <div class="section-bar">
               <h2>Zarządzanie ćwiczeniami</h2>
-              <button class="btn btn-primary" @click="view = 'send'; open = { kind: 'send' }">＋ Dodaj Assignment</button>
+              <button class="btn btn-primary" @click="view = 'send'; open = { kind: 'send' }">Dodaj Assignment</button>
             </div>
             <p class="hint" style="margin-bottom:1.25rem">
               Tylko wykładowca dodaje Assignments tutaj. Studenci widzą je w zakładce Ćwiczenia i mogą klonować.
@@ -729,7 +751,7 @@
               <label>Plik .md</label>
               <div class="file-pick">
                 <input id="course-file" type="file" accept=".md,.markdown,text/markdown,text/plain" @change="loadCourseFile($event)">
-                <label for="course-file" class="ghost">📄 Wybierz plik</label>
+                <label for="course-file" class="ghost">Wybierz plik</label>
                 <span class="file-name" x-text="courseFileName || 'albo wklej Markdown poniżej'"></span>
               </div>
               <label for="course-markdown">Markdown</label>
@@ -774,34 +796,118 @@
           </form>
         </main>
 
-        <!-- SSH modal -->
-        <div class="modal-backdrop" x-show="sshModal" x-cloak @click.self="sshModal = false" style="display:none" x-bind:style="sshModal ? 'display:grid' : 'display:none'">
-          <div class="modal" role="dialog" aria-labelledby="ssh-title">
+        <!-- SSH modal / wizard -->
+        <div class="modal-backdrop" x-show="sshModal" x-cloak @click.self="closeSshModal" style="display:none" x-bind:style="sshModal ? 'display:grid' : 'display:none'">
+          <div class="modal wizard" role="dialog" aria-labelledby="ssh-title" aria-modal="true">
             <div class="modal-head">
-              <h3 id="ssh-title">Klucz SSH</h3>
-              <button class="btn-icon" @click="sshModal = false" title="Zamknij">✕</button>
+              <h3 id="ssh-title" x-text="sshMode === 'manage' ? 'Twoje klucze SSH' : 'Dodaj klucz SSH'"></h3>
+              <button class="btn-icon" @click="closeSshModal" title="Zamknij" aria-label="Zamknij">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+              </button>
             </div>
             <div class="modal-body">
-              <p class="hint" style="margin-top:0">
-                Git over SSH potrzebuje Twojego klucza publicznego. Wklej zawartość pliku <code>.pub</code> raz — potem zwykłe <code>git clone</code> działa.
-              </p>
-              <p class="empty" x-show="keysLoaded && keys.length === 0">Nie masz jeszcze kluczy SSH.</p>
-              <table class="keys-table" x-show="keys.length > 0">
-                <template x-for="key in keys" :key="key.id">
-                  <tr>
-                    <td><code x-text="key.fingerprint"></code></td>
-                    <td x-text="`Dodano ${formatDate(key.createdAt)}`"></td>
-                    <td><button class="ghost" @click="deleteKey(key)">Usuń</button></td>
-                  </tr>
-                </template>
-              </table>
-              <form @submit.prevent="registerKey">
-                <label>Klucz publiczny (zawartość pliku .pub)</label>
-                <textarea x-model="publicKey" required rows="4" placeholder="ssh-ed25519 AAAA… user@host"></textarea>
-                <button class="primary" :disabled="registeringKey" x-text="registeringKey ? 'Dodawanie…' : 'Dodaj klucz'"></button>
-              </form>
-              <p x-show="keyMessage" role="status" x-text="keyMessage"></p>
-              <p x-show="keyError" role="alert" x-text="keyError"></p>
+              <template x-if="sshMode === 'manage'">
+                <div>
+                  <p class="hint" style="margin-top:0">
+                    Klucz publiczny pozwala klonować Assignmenty przez SSH. Masz go już na koncie — poniżej lista albo kreator nowego klucza.
+                  </p>
+                  <p class="empty" x-show="keysLoaded && keys.length === 0">Nie masz jeszcze kluczy SSH.</p>
+                  <table class="keys-table" x-show="keys.length > 0">
+                    <template x-for="key in keys" :key="key.id">
+                      <tr>
+                        <td><code x-text="key.fingerprint"></code></td>
+                        <td x-text="`Dodano ${formatDate(key.createdAt)}`"></td>
+                        <td><button class="ghost" @click="deleteKey(key)">Usuń</button></td>
+                      </tr>
+                    </template>
+                  </table>
+                  <div class="wizard-actions" style="border-top:0;padding-top:0;margin-top:0.5rem">
+                    <button class="primary" @click="startSshWizard()">Dodaj klucz — krok po kroku</button>
+                    <button class="ghost" @click="closeSshModal">Zamknij</button>
+                  </div>
+                  <p x-show="keyMessage" role="status" x-text="keyMessage"></p>
+                  <p x-show="keyError" role="alert" x-text="keyError"></p>
+                </div>
+              </template>
+
+              <template x-if="sshMode === 'wizard'">
+                <div>
+                  <div class="wizard-steps" aria-label="Postęp kreatora">
+                    <div class="wizard-step" :class="sshStepClass(1)"><strong>1</strong>Po co klucz</div>
+                    <div class="wizard-step" :class="sshStepClass(2)"><strong>2</strong>Wygeneruj</div>
+                    <div class="wizard-step" :class="sshStepClass(3)"><strong>3</strong>Skopiuj .pub</div>
+                    <div class="wizard-step" :class="sshStepClass(4)"><strong>4</strong>Wklej tutaj</div>
+                  </div>
+
+                  <div class="wizard-panel" x-show="sshStep === 1">
+                    <h4>Po co potrzebujesz klucza?</h4>
+                    <p>
+                      Assignmenty klonujesz przez SSH, nie przez hasło do Gita.
+                      Na komputerze masz parę kluczy: prywatny zostaje u Ciebie, publiczny (plik <code>.pub</code>) wklejasz do Samurai.
+                    </p>
+                    <ol>
+                      <li>Wygenerujesz klucz (jeśli jeszcze go nie masz).</li>
+                      <li>Skopiujesz jedną linię z pliku <code>.pub</code>.</li>
+                      <li>Wkleisz ją tutaj — potem <code>git clone</code> działa lokalnie.</li>
+                    </ol>
+                    <div class="note-box">Nie wklejaj klucza prywatnego (bez <code>.pub</code>). Tylko linia zaczynająca się od <code>ssh-ed25519</code> lub <code>ssh-rsa</code>.</div>
+                  </div>
+
+                  <div class="wizard-panel" x-show="sshStep === 2">
+                    <h4>Wygeneruj klucz na swoim komputerze</h4>
+                    <p>Wybierz system i uruchom komendę w terminalu. Jeśli klucz już istnieje, terminal zapyta, czy nadpisać — możesz wtedy od razu przejść dalej.</p>
+                    <div class="os-tabs" role="tablist">
+                      <button type="button" class="os-tab" :class="sshOs === 'windows' && 'active'" @click="sshOs = 'windows'">Windows</button>
+                      <button type="button" class="os-tab" :class="sshOs === 'mac' && 'active'" @click="sshOs = 'mac'">macOS</button>
+                      <button type="button" class="os-tab" :class="sshOs === 'linux' && 'active'" @click="sshOs = 'linux'">Linux</button>
+                    </div>
+                    <div class="cmd-box">
+                      <code x-text="sshGenerateCommand"></code>
+                      <button type="button" class="ghost" @click="copySshCommand(sshGenerateCommand)" x-text="copiedCmd === 'generate' ? 'Skopiowano' : 'Kopiuj'"></button>
+                    </div>
+                    <p class="hint" x-text="sshGenerateHint"></p>
+                  </div>
+
+                  <div class="wizard-panel" x-show="sshStep === 3">
+                    <h4>Skopiuj zawartość pliku publicznego</h4>
+                    <p>Potrzebujesz całej jednej linii z pliku <code>.pub</code> — nie samego fingerprintu.</p>
+                    <div class="os-tabs" role="tablist">
+                      <button type="button" class="os-tab" :class="sshOs === 'windows' && 'active'" @click="sshOs = 'windows'">Windows</button>
+                      <button type="button" class="os-tab" :class="sshOs === 'mac' && 'active'" @click="sshOs = 'mac'">macOS</button>
+                      <button type="button" class="os-tab" :class="sshOs === 'linux' && 'active'" @click="sshOs = 'linux'">Linux</button>
+                    </div>
+                    <div class="cmd-box">
+                      <code x-text="sshCopyCommand"></code>
+                      <button type="button" class="ghost" @click="copySshCommand(sshCopyCommand)" x-text="copiedCmd === 'copy' ? 'Skopiowano' : 'Kopiuj'"></button>
+                    </div>
+                    <div class="note-box">Wynik powinien wyglądać jak: <code>ssh-ed25519 AAAA… twój@email</code>. Tę linię wkleisz w następnym kroku.</div>
+                  </div>
+
+                  <div class="wizard-panel" x-show="sshStep === 4">
+                    <h4>Wklej klucz publiczny</h4>
+                    <p>Wklej skopiowaną linię poniżej i dodaj klucz. Potem wrócisz do Assignmentu i użyjesz Clone.</p>
+                    <form @submit.prevent="registerKeyFromWizard">
+                      <label for="ssh-public-key">Klucz publiczny (zawartość pliku .pub)</label>
+                      <textarea id="ssh-public-key" x-model="publicKey" required rows="5" placeholder="ssh-ed25519 AAAA… user@host"></textarea>
+                      <button class="primary" :disabled="registeringKey" x-text="registeringKey ? 'Dodawanie…' : 'Dodaj klucz'"></button>
+                    </form>
+                    <p x-show="keyMessage" role="status" x-text="keyMessage"></p>
+                    <p x-show="keyError" role="alert" x-text="keyError"></p>
+                    <template x-if="keys.length > 0 && keyMessage">
+                      <div class="note-box" style="margin-top:1rem">Klucz jest na koncie. Możesz zamknąć okno i wrócić do ćwiczenia — Clone użyje SSH.</div>
+                    </template>
+                  </div>
+
+                  <div class="wizard-actions">
+                    <button type="button" class="ghost" x-show="sshStep > 1" @click="sshStep--">Wstecz</button>
+                    <button type="button" class="ghost" x-show="keys.length > 0" @click="sshMode = 'manage'">Lista kluczy</button>
+                    <span class="spacer"></span>
+                    <button type="button" class="ghost" @click="closeSshModal">Anuluj</button>
+                    <button type="button" class="primary" x-show="sshStep < 4" @click="sshStep++">Dalej</button>
+                    <button type="button" class="primary" x-show="sshStep === 4 && keys.length > 0 && keyMessage" @click="closeSshModal">Gotowe</button>
+                  </div>
+                </div>
+              </template>
             </div>
           </div>
         </div>
@@ -811,9 +917,12 @@
     <div class="gate" x-show="!embedded && !me && !loading">
       <div class="gate-card">
         <p class="mark"><span>悟</span> Samurai</p>
-        <p>Zaloguj się, aby otworzyć kursy, ćwiczenia (Assignments) i klucz SSH.</p>
+        <p>Zaloguj się, aby otworzyć kursy, ćwiczenia i kreator klucza SSH.</p>
         <div style="display:flex;gap:0.5rem;justify-content:center;margin-bottom:1rem">
-          <button class="btn-icon" @click="toggleTheme" :title="theme === 'dark' ? 'Jasny motyw' : 'Ciemny motyw'" x-text="theme === 'dark' ? '☀' : '☾'"></button>
+          <button class="btn-icon" @click="toggleTheme" :title="theme === 'dark' ? 'Jasny motyw' : 'Ciemny motyw'" :aria-label="theme === 'dark' ? 'Jasny motyw' : 'Ciemny motyw'">
+            <svg x-show="theme === 'dark'" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+            <svg x-show="theme !== 'dark'" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 14.5A8.5 8.5 0 0 1 9.5 3 7 7 0 1 0 21 14.5z"/></svg>
+          </button>
         </div>
         <button class="primary" @click="signIn">Zaloguj się</button>
       </div>

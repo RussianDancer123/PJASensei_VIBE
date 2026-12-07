@@ -35,14 +35,16 @@ class TutorSessionController {
 
     @GetMapping
     JsonNode history(@PathVariable long id, JwtAuthenticationToken authentication) {
-        return sessions.withSession(linkOf(id, authentication), ai::history);
+        var token = authentication.getToken().getTokenValue();
+        return sessions.withSession(linkOf(id, authentication), token, session -> ai.history(session, token));
     }
 
     @PostMapping
     JsonNode send(@PathVariable long id, InputStream body, JwtAuthenticationToken authentication) throws IOException {
         var link = linkOf(id, authentication);
         var message = messages.read(body);
-        return sessions.withSession(link, session -> ai.sendMessage(session, message));
+        var token = authentication.getToken().getTokenValue();
+        return sessions.withSession(link, token, session -> ai.sendMessage(session, message, token));
     }
 
     private TutorSessions.SessionLink linkOf(long assignment, JwtAuthenticationToken authentication) {

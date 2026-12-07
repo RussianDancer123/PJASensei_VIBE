@@ -42,14 +42,15 @@ class TutorSessions {
 
     /**
      * Runs a request on the TutorSession of a link, making one on first use. A session the AI no longer
-     * knows is replaced and the request retried once, after which its 404 stands.
+     * knows is replaced and the request retried once, after which its 404 stands. The caller's identity
+     * token is forwarded so the AI can verify the same Cognito JWT Spring already accepted.
      */
-    <T> T withSession(SessionLink link, Function<String, T> request) {
-        var session = link.sessionId() != null ? link.sessionId() : sessionReplacing(null, link);
+    <T> T withSession(SessionLink link, String accessToken, Function<String, T> request) {
+        var session = link.sessionId() != null ? link.sessionId() : sessionReplacing(null, link, accessToken);
         try {
             return request.apply(session);
         } catch (HttpClientErrorException.NotFound unknownSession) {
-            return request.apply(sessionReplacing(session, link));
+            return request.apply(sessionReplacing(session, link, accessToken));
         }
     }
 
@@ -57,7 +58,7 @@ class TutorSessions {
      * The session to use instead of this one, or instead of none. A simultaneous request waits for the
      * lock and then finds the session just made, rather than making its own.
      */
-    private String sessionReplacing(String replaced, SessionLink link) {
+    private String sessionReplacing(String replaced, SessionLink link, String accessToken) {
         var lock = locks[Math.floorMod(Objects.hash(link.assignmentId(), link.studentSub()), LOCKS)];
         lock.lock();
         try {
@@ -65,7 +66,7 @@ class TutorSessions {
             if (stored.isPresent() && !stored.get().equals(replaced)) {
                 return stored.get();
             }
-            var session = ai.createSession();
+            var session = ai.createSession(accessToken);
             jdbc.sql("UPDATE student_repositories SET session_id = ? WHERE assignment_id = ? AND student_sub = ?")
                     .params(session, link.assignmentId(), link.studentSub())
                     .update();
