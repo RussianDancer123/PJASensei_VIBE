@@ -202,7 +202,7 @@
         <main class="shell-main page" x-show="view === 'courses'">
           <div class="page-head">
             <h1>Kursy</h1>
-            <p x-show="isStudent">Wykłady od Twoich wykładowców dla Twoich grup.</p>
+            <p x-show="isStudent">Kursy od Twoich wykładowców dla Twoich grup.</p>
             <p x-show="isInstructor && !isStudent">Twoje kursy. Dodajesz je i usuwasz w Panelu Wykładowcy.</p>
             <p x-show="!isStudent && !isInstructor">Zaloguj się jako student lub wykładowca, aby zobaczyć kursy.</p>
           </div>
@@ -254,20 +254,20 @@
           <p x-show="courseError" role="alert" x-text="courseError"></p>
         </main>
 
-        <!-- COURSE (lecture view, shared with the preview of "Dodaj kurs") -->
+        <!-- COURSE (the same markup as the preview of "Dodaj kurs") -->
         <main class="shell-main page" x-show="view === 'course'">
           <button class="back" @click="showCourses">← Kursy</button>
           <p x-show="courseError" role="alert" x-text="courseError"></p>
-          <template x-if="lecture">
-            <article class="lecture-view">
-              <h1 class="lecture-title" x-text="lecture.title"></h1>
-              <nav class="lecture-toc" x-show="lecture.toc.length > 0" aria-label="Spis treści">
+          <template x-if="openedCourse">
+            <article class="course-view">
+              <h1 class="course-title" x-html="openedCourse.titleHtml"></h1>
+              <nav class="course-toc" x-show="openedCourse.toc.length > 0" aria-label="Spis treści">
                 <h2>Spis treści</h2>
-                <template x-for="section in lecture.toc" :key="section.id">
+                <template x-for="section in openedCourse.toc" :key="section.id">
                   <button type="button" class="lesson-btn" @click="scrollToSection(section.id)" x-text="section.text"></button>
                 </template>
               </nav>
-              <div class="lecture" x-html="lecture.html"></div>
+              <div class="course-text" x-html="openedCourse.html"></div>
             </article>
           </template>
         </main>
@@ -557,7 +557,7 @@
         <!-- INSTRUCTOR PANEL -->
         <main class="shell-main page" x-show="view === 'instructor' && isInstructor">
           <div class="tabs">
-            <button type="button" class="tab" :class="instructorTab === 'courses' && 'active'" @click="instructorTab = 'courses'">📘 Kursy i Wykłady</button>
+            <button type="button" class="tab" :class="instructorTab === 'courses' && 'active'" @click="instructorTab = 'courses'">📘 Kursy</button>
             <button type="button" class="tab" :class="instructorTab === 'exercises' && 'active'" @click="instructorTab = 'exercises'">💻 Ćwiczenia</button>
           </div>
 
@@ -567,7 +567,7 @@
               <button class="btn btn-primary" @click="showAddCourse">＋ Dodaj kurs</button>
             </div>
             <p class="hint" style="margin-bottom:1.25rem">
-              Kurs to wykład w Markdown dla wybranych grup. Studenci tych grup czytają go w zakładce Kursy. Zapisanego kursu nie da się edytować: usuń go i dodaj ponownie.
+              Kurs to tekst w Markdown dla wybranych grup. Studenci tych grup czytają go w zakładce Kursy. Zapisanego kursu nie da się edytować: usuń go i dodaj ponownie.
             </p>
             <p x-show="courseMessage" role="status" x-text="courseMessage"></p>
             <p x-show="courseError" role="alert" x-text="courseError"></p>
@@ -701,7 +701,7 @@
                 <tr>
                   <td><pre x-text="entry.snippet"></pre></td>
                   <td>
-                    <div class="lecture" x-html="entry.html"></div>
+                    <div class="course-text" x-html="entry.html"></div>
                     <p class="hint" x-text="entry.note"></p>
                   </td>
                 </tr>
@@ -736,16 +736,16 @@
 
             <div class="card course-preview" aria-live="polite">
               <p class="hint" style="margin-top:0">Podgląd</p>
-              <article class="lecture-view">
-                <h1 class="lecture-title" x-text="coursePreview.title || 'Brak tytułu: zacznij od „# Tytuł”'"
+              <article class="course-view">
+                <h1 class="course-title" x-html="coursePreview.titleHtml || 'Brak tytułu: zacznij od „# Tytuł”'"
                     :class="!coursePreview.title && 'missing'"></h1>
-                <nav class="lecture-toc" x-show="coursePreview.toc.length > 0" aria-label="Spis treści">
+                <nav class="course-toc" x-show="coursePreview.toc.length > 0" aria-label="Spis treści">
                   <h2>Spis treści</h2>
                   <template x-for="section in coursePreview.toc" :key="section.id">
                     <button type="button" class="lesson-btn" @click="scrollToSection(section.id)" x-text="section.text"></button>
                   </template>
                 </nav>
-                <div class="lecture" x-html="coursePreview.html"></div>
+                <div class="course-text" x-html="coursePreview.html"></div>
               </article>
             </div>
           </form>

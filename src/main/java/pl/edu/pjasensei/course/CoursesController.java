@@ -36,8 +36,9 @@ class CoursesController {
         if (course.markdown() == null || course.markdown().isBlank()) {
             throw new CourseRefused(HttpStatus.BAD_REQUEST, "The Course has no Markdown.");
         }
-        var lecture = Lecture.of(course.markdown()).orElseThrow(() -> new CourseRefused(
-                HttpStatus.BAD_REQUEST, "Give the Course a title: a first line like \"# Title\"."));
+        var written = CourseMarkdown.of(course.markdown()).orElseThrow(() -> new CourseRefused(
+                HttpStatus.BAD_REQUEST,
+                "Give the Course a title: a heading like \"# Title\", or \"title:\" in a front matter."));
         if (course.classGroups() == null || course.classGroups().isEmpty()) {
             throw new CourseRefused(HttpStatus.BAD_REQUEST, "Choose at least one ClassGroup.");
         }
@@ -45,7 +46,7 @@ class CoursesController {
         if (!taughtClassGroups.of(authentication.getToken()).containsAll(classGroups)) {
             throw new CourseRefused(HttpStatus.BAD_REQUEST, "You can give a Course only to ClassGroups you teach.");
         }
-        return new Created(store.save(lecture, authentication.getName(), classGroups));
+        return new Created(store.save(written, authentication.getName(), classGroups));
     }
 
     @GetMapping("/api/courses")

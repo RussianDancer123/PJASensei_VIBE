@@ -1,4 +1,4 @@
--- Lectures an Instructor writes in Markdown. A Course is not Work: nothing else refers to it.
+-- Courses an Instructor writes in Markdown. A Course is not Work: nothing else refers to it.
 CREATE TABLE courses (
     id             bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     title          text NOT NULL,

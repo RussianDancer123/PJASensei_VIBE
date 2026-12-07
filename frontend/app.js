@@ -56,7 +56,7 @@ function groupByCourse(assignments) {
 }
 
 // A Course's title is its Jekyll-style front matter title, or else its first "# " heading, as
-// Spring reads it (Lecture.java). Spring stores the Markdown without the front matter, so a saved
+// Spring reads it (CourseMarkdown.java). Spring stores the Markdown without the front matter, so a saved
 // Course comes with its title, and its first heading is the title only when the two match.
 const FRONT_MATTER = /^---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/;
 const FRONT_MATTER_TITLE = /^title:[ \t]*(.*?)[ \t]*$/m;
@@ -69,7 +69,7 @@ function unquoted(value) {
 
 // Rendered in the browser, so it is sanitised like a README. Each "##" becomes a section of the
 // table of contents; idPrefix keeps the preview's sections apart from an opened Course's.
-function readLecture(markdown, knownTitle = null, idPrefix = "sekcja") {
+function readCourse(markdown, knownTitle = null, idPrefix = "sekcja") {
   let body = (markdown ?? "").replace(/\uFEFF/g, "");
   let title = knownTitle;
   const frontMatter = FRONT_MATTER.exec(body);
@@ -91,16 +91,17 @@ function readLecture(markdown, knownTitle = null, idPrefix = "sekcja") {
     return { id: section.id, text: section.textContent };
   });
   highlightCode(container);
-  return { title, html: container.innerHTML, toc };
+  const titleHtml = title === null ? "" : DOMPurify.sanitize(marked.parseInline(title));
+  return { title, titleHtml, html: container.innerHTML, toc };
 }
 
 function highlightCode(container) {
   container.querySelectorAll("pre code").forEach((code) => hljs.highlightElement(code));
 }
 
-// Each snippet is shown as typed and as it renders in a lecture.
+// Each snippet is shown as typed and as it renders in a Course.
 const CHEAT_SHEET = [
-  { snippet: "# Tytuł", note: "duży tytuł na górze wykładu (pierwszy w pliku)" },
+  { snippet: "# Tytuł", note: "duży tytuł na górze kursu (pierwszy w pliku)" },
   { snippet: "## Rozdział", note: "rozdział w spisie treści" },
   { snippet: '```python\nimie = input("Jak masz na imię? ")\nprint(f"Cześć, {imie}!")\n```', note: "kod z kolorowaniem" },
   { snippet: "- jabłko\n- gruszka\n\n1. pierwszy\n2. drugi", note: "listy" },
@@ -140,13 +141,13 @@ document.addEventListener("alpine:init", () => {
     // A Student's Courses, an Instructor's own Courses, and the one opened for reading.
     courses: [],
     myCourses: [],
-    lecture: null,
+    openedCourse: null,
     courseError: null,
     courseMessage: null,
     // The "Dodaj kurs" form; its preview is redrawn a moment after the last change.
     courseMarkdown: "",
     courseClassGroups: [],
-    coursePreview: readLecture("", null, "podglad"),
+    coursePreview: readCourse("", null, "podglad"),
     courseFormError: null,
     savingCourse: false,
     cheatSheet: CHEAT_SHEET,
@@ -239,7 +240,7 @@ document.addEventListener("alpine:init", () => {
     goHome() {
       this.view = "home";
       this.open = null;
-      this.lecture = null;
+      this.openedCourse = null;
       this.preview = null;
       this.openedAssignment = null;
     },
@@ -247,7 +248,7 @@ document.addEventListener("alpine:init", () => {
     showCourses() {
       this.view = "courses";
       this.open = null;
-      this.lecture = null;
+      this.openedCourse = null;
       this.courseError = null;
     },
 
@@ -266,7 +267,7 @@ document.addEventListener("alpine:init", () => {
 
     async openCourse(id) {
       this.courseError = null;
-      this.lecture = null;
+      this.openedCourse = null;
       this.view = "course";
       try {
         const response = await callApi(`/api/student/courses/${id}`);
@@ -274,7 +275,7 @@ document.addEventListener("alpine:init", () => {
           throw new Error(await reasonFrom(response));
         }
         const course = await response.json();
-        this.lecture = { id: course.id, ...readLecture(course.markdown, course.title) };
+        this.openedCourse = { id: course.id, ...readCourse(course.markdown, course.title) };
       } catch (error) {
         this.courseError = error.message;
       }
@@ -306,7 +307,7 @@ document.addEventListener("alpine:init", () => {
     },
 
     updateCoursePreview() {
-      this.coursePreview = readLecture(this.courseMarkdown, null, "podglad");
+      this.coursePreview = readCourse(this.courseMarkdown, null, "podglad");
     },
 
     async loadCourseFile(event) {
@@ -321,6 +322,8 @@ document.addEventListener("alpine:init", () => {
 
     // Spring decides what makes a Course; its reason shows under the form.
     async saveCourse() {
+      // The preview may be up to half a second behind, and its title goes into the message.
+      this.updateCoursePreview();
       this.courseFormError = null;
       this.savingCourse = true;
       try {
@@ -887,7 +890,7 @@ document.addEventListener("alpine:init", () => {
       this.view = "home";
       this.courses = [];
       this.myCourses = [];
-      this.lecture = null;
+      this.openedCourse = null;
       this.courseError = null;
       this.courseMessage = null;
       this.courseMarkdown = "";
@@ -1039,43 +1042,20 @@ async function fetchMe() {
   return response.json();
 }
 
-// An Instructor Refresh has not added yet is refused, and simply has nothing to show so far.
-async function fetchClassGroups() {
-  const response = await callApi("/api/class-groups");
-  if (response.status === 403) {
-    return [];
-  }
-  if (!response.ok) {
-    throw new Error(`Spring answered ${response.status}.`);
-  }
-  return (await response.json()).classGroups;
+function fetchClassGroups() {
+  return fetchList("/api/class-groups", "classGroups");
 }
 
-// An Instructor Refresh has not added yet is refused, and simply has nothing to show so far.
-async function fetchSentAssignments() {
-  const response = await callApi("/api/assignments");
-  if (response.status === 403) {
-    return [];
-  }
-  if (!response.ok) {
-    throw new Error(`Spring answered ${response.status}.`);
-  }
-  return (await response.json()).assignments;
+function fetchSentAssignments() {
+  return fetchList("/api/assignments", "assignments");
 }
 
-// A Student no Refresh has added yet is refused, and simply has nothing to show so far.
-async function fetchStudentAssignments() {
-  const response = await callApi("/api/student/assignments");
-  if (response.status === 403) {
-    return [];
-  }
-  if (!response.ok) {
-    throw new Error(`Spring answered ${response.status}.`);
-  }
-  return (await response.json()).assignments;
+function fetchStudentAssignments() {
+  return fetchList("/api/student/assignments", "assignments");
 }
 
-// Someone Refresh has not added yet is refused, and simply has nothing to show so far.
+// A list from Spring. Someone Refresh has not added to the database yet is refused, and simply
+// has nothing to show so far.
 async function fetchList(path, field) {
   const response = await callApi(path);
   if (response.status === 403) {

@@ -107,7 +107,7 @@ git clone ssh://git@localhost:2222/pjasensei-spring/assignment-1-s17001.git
 
 ## Courses
 
-A Course is a lecture in Markdown that an Instructor gives to ClassGroups they teach. It is not Work: no repository, no Finished mark, no TutorSession. Its title is the `title` of a Jekyll-style front matter (`---` / `title: ...` / `---`), which is then stripped, or else the first `# ` heading outside a code block. A saved Course is never edited: delete it and add it again. [`docs/courses/podstawy-pythona.md`](docs/courses/podstawy-pythona.md) is an example to upload from the front end.
+A Course is written in Markdown by an Instructor and given to ClassGroups they teach. It is not Work: no repository, no Finished mark, no TutorSession. Its title is the `title` of a Jekyll-style front matter (`---` / `title: ...` / `---`), which is then stripped, or else the first `# ` heading outside a code block. A saved Course is never edited: delete it and add it again. [`docs/courses/podstawy-pythona.md`](docs/courses/podstawy-pythona.md) is an example to upload from the front end.
 
 | Route                              | Role       | Answer                                                                                         |
 | ---------------------------------- | ---------- | ---------------------------------------------------------------------------------------------- |

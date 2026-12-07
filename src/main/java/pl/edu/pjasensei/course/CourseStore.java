@@ -1,5 +1,7 @@
 package pl.edu.pjasensei.course;
 
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
@@ -25,10 +27,10 @@ class CourseStore {
         this.transaction = transaction;
     }
 
-    long save(Lecture lecture, String instructorSub, Collection<String> classGroups) {
+    long save(CourseMarkdown course, String instructorSub, Collection<String> classGroups) {
         return transaction.execute(status -> {
             long id = jdbc.sql("INSERT INTO courses (title, markdown, instructor_sub) VALUES (?, ?, ?) RETURNING id")
-                    .params(lecture.title(), lecture.markdown(), instructorSub)
+                    .params(course.title(), course.markdown(), instructorSub)
                     .query(Long.class)
                     .single();
             for (String classGroup : classGroups) {
@@ -80,7 +82,7 @@ class CourseStore {
                 .optional();
     }
 
-    private static CourseSummary summary(java.sql.ResultSet row) throws java.sql.SQLException {
+    private static CourseSummary summary(ResultSet row) throws SQLException {
         var classGroups = (String[]) row.getArray("class_groups").getArray();
         return new CourseSummary(row.getLong("id"), row.getString("title"), Arrays.asList(classGroups));
     }

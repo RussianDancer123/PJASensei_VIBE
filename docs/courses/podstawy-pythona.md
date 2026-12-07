@@ -1,6 +1,6 @@
 # Podstawy Pythona
 
-Ten wykład prowadzi przez pierwsze kroki w Pythonie: od zmiennych, przez pętle i funkcje, aż po
+Ten kurs prowadzi przez pierwsze kroki w Pythonie: od zmiennych, przez pętle i funkcje, aż po
 krótkie ćwiczenie na koniec. Każdy przykład możesz od razu uruchomić w interpreterze.
 
 > Uwaga: w Pythonie **wcięcia mają znaczenie**. Blok kodu (np. ciało pętli) wyznaczają cztery spacje,
@@ -127,6 +127,6 @@ Napisz program, który:
 
 1. wczytuje od użytkownika liczby, aż ten wpisze `koniec`,
 2. zapisuje je na liście,
-3. na końcu wypisuje najmniejszą, największą i średnią (użyj funkcji `srednia` z tego wykładu).
+3. na końcu wypisuje najmniejszą, największą i średnią (użyj funkcji `srednia` z tego kursu).
 
 > Wskazówka: sprawdź, czy lista nie jest pusta, zanim policzysz minimum, bo `min([])` kończy się błędem.

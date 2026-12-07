@@ -79,6 +79,23 @@ class CoursesApiTest {
     }
 
     @Test
+    void aHashInsideTheTitleStaysButAClosingSequenceGoes() {
+        var taught = classroom.newTaughtClassGroup(1);
+        var token = taught.instructor().token();
+        var groups = List.of(taught.classGroup());
+        int sharp = add(token, "# Kurs C#\nTreść.", groups);
+        int closed = add(token, "# Kurs Javy ##\nTreść.", groups);
+        int longFence = add(token, "````\n```\n# not a title\n````\n# Real title", groups);
+
+        get(token, "/api/courses")
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.courses[?(@.id == %d)].title".formatted(sharp)).isEqualTo("Kurs C#")
+                .jsonPath("$.courses[?(@.id == %d)].title".formatted(closed)).isEqualTo("Kurs Javy")
+                .jsonPath("$.courses[?(@.id == %d)].title".formatted(longFence)).isEqualTo("Real title");
+    }
+
+    @Test
     void aCommentInACodeBlockIsNoTitle() {
         var taught = classroom.newTaughtClassGroup(1);
 

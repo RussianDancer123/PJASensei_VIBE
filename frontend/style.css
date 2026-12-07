@@ -358,7 +358,7 @@ html.dark .card-icon { background: var(--muted); color: var(--foreground); }
   color: var(--muted-foreground);
 }
 
-/* Courses: one lecture view for reading and for the preview of "Dodaj kurs" */
+/* Courses: one view for reading and for the preview of "Dodaj kurs" */
 .pill-row { display: inline-flex; flex-wrap: wrap; gap: 0.35rem; }
 .course-rows { list-style: none; padding: 0; margin: 0; border: 1px solid var(--border); border-radius: var(--radius); }
 .course-rows li {
@@ -368,28 +368,28 @@ html.dark .card-icon { background: var(--muted); color: var(--foreground); }
 .course-rows li:last-child { border-bottom: 0; }
 .course-rows li > span:first-child { flex: 1; font-weight: 500; }
 
-/* The table of contents sits beside the lecture only on a wide page, above it in the preview. */
-.lecture-view {
+/* The table of contents sits beside the Course only on a wide page, above it in the preview. */
+.course-view {
   display: grid; gap: 1.5rem;
   grid-template-columns: minmax(0, 1fr);
   grid-template-areas: "title" "toc" "body";
 }
 @media (min-width: 1024px) {
-  main > .lecture-view {
+  main > .course-view {
     grid-template-columns: 15rem minmax(0, 46rem);
     grid-template-areas: "toc title" "toc body";
   }
-  main > .lecture-view .lecture-toc { position: sticky; top: 5rem; align-self: start; }
+  main > .course-view .course-toc { position: sticky; top: 5rem; align-self: start; }
 }
-.lecture-title { grid-area: title; margin: 0; font-size: 2.25rem; line-height: 1.2; font-weight: 600; }
-.lecture-title.missing { font-size: 1rem; font-weight: 400; color: var(--muted-foreground); }
-.lecture-toc {
+.course-title { grid-area: title; margin: 0; font-size: 2.25rem; line-height: 1.2; font-weight: 600; }
+.course-title.missing { font-size: 1rem; font-weight: 400; color: var(--muted-foreground); }
+.course-toc {
   grid-area: toc;
   border: 1px solid var(--border); border-radius: var(--radius);
   background: color-mix(in srgb, var(--muted) 35%, var(--background));
   padding: 0.75rem;
 }
-.lecture-toc h2 { font-size: 0.75rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted-foreground); margin: 0 0 0.5rem; }
+.course-toc h2 { font-size: 0.75rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted-foreground); margin: 0 0 0.5rem; }
 .lesson-btn {
   display: block; width: 100%; text-align: left;
   padding: 0.4rem 0.65rem; border-radius: var(--radius);
@@ -397,37 +397,37 @@ html.dark .card-icon { background: var(--muted); color: var(--foreground); }
 }
 .lesson-btn:hover { background: var(--accent); }
 
-.lecture { grid-area: body; font-size: 1.05rem; line-height: 1.75; max-width: 46rem; overflow-wrap: break-word; }
-.lecture > :first-child { margin-top: 0; }
-.lecture h1 { font-size: 2.25rem; line-height: 1.2; font-weight: 600; margin: 0 0 1rem; }
-.lecture h2 {
+.course-text { grid-area: body; font-size: 1.05rem; line-height: 1.75; max-width: 46rem; overflow-wrap: break-word; }
+.course-text > :first-child { margin-top: 0; }
+.course-text h1 { font-size: 2.25rem; line-height: 1.2; font-weight: 600; margin: 0 0 1rem; }
+.course-text h2 {
   font-size: 1.5rem; font-weight: 600; margin: 2.5rem 0 0.75rem;
   padding-bottom: 0.35rem; border-bottom: 1px solid var(--border); scroll-margin-top: 5rem;
 }
-.lecture h3 { font-size: 1.2rem; font-weight: 600; margin: 1.75rem 0 0.5rem; }
-.lecture p, .lecture ul, .lecture ol { margin: 0 0 1rem; }
-.lecture li { margin: 0.25rem 0; }
-.lecture :not(pre) > code {
+.course-text h3 { font-size: 1.2rem; font-weight: 600; margin: 1.75rem 0 0.5rem; }
+.course-text p, .course-text ul, .course-text ol { margin: 0 0 1rem; }
+.course-text li { margin: 0.25rem 0; }
+.course-text :not(pre) > code {
   background: var(--muted); border: 1px solid var(--border); border-radius: 0.3rem;
   padding: 0.05rem 0.35rem; font-size: 0.9em;
 }
-.lecture pre {
+.course-text pre {
   background: var(--code-bg); color: var(--code-fg);
   border: 1px solid var(--border); border-radius: var(--radius);
   padding: 1rem; margin: 0 0 1.25rem;
   overflow-x: auto; white-space: pre; font-size: 0.9rem; line-height: 1.55;
 }
-.lecture pre code { white-space: pre; overflow-wrap: normal; background: none; padding: 0; }
-.lecture blockquote {
+.course-text pre code { white-space: pre; overflow-wrap: normal; background: none; padding: 0; }
+.course-text blockquote {
   margin: 0 0 1.25rem; padding: 0.75rem 1rem;
   border-left: 4px solid #dc2626; border-radius: 0 var(--radius) var(--radius) 0;
   background: var(--accent);
 }
-html.dark .lecture blockquote { border-left-color: var(--foreground); }
-.lecture blockquote > :last-child { margin-bottom: 0; }
-.lecture table { border-collapse: collapse; margin: 0 0 1.25rem; }
-.lecture th, .lecture td { border: 1px solid var(--border); padding: 0.35rem 0.65rem; }
-.lecture img { max-width: 100%; }
+html.dark .course-text blockquote { border-left-color: var(--foreground); }
+.course-text blockquote > :last-child { margin-bottom: 0; }
+.course-text table { border-collapse: collapse; margin: 0 0 1.25rem; }
+.course-text th, .course-text td { border: 1px solid var(--border); padding: 0.35rem 0.65rem; }
+.course-text img { max-width: 100%; }
 
 /* highlight.js tokens, in the page's own colours for both themes */
 :root {
@@ -461,8 +461,8 @@ html.dark {
 .cheat-sheet table { width: 100%; border-collapse: collapse; margin-top: 0.75rem; }
 .cheat-sheet td { vertical-align: top; padding: 0.75rem 0.5rem; border-top: 1px solid var(--border); width: 50%; }
 .cheat-sheet td pre { margin: 0; white-space: pre-wrap; font-size: 0.85rem; }
-.cheat-sheet .lecture { font-size: 0.95rem; }
-.cheat-sheet .lecture h2 { margin-top: 0; }
+.cheat-sheet .course-text { font-size: 0.95rem; }
+.cheat-sheet .course-text h2 { margin-top: 0; }
 .cheat-sheet .hint { margin: 0.25rem 0 0; }
 @media (max-width: 639px) { .cheat-sheet td { display: block; width: auto; } }
 
