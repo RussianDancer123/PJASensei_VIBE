@@ -14,6 +14,129 @@ let pluginOrigins = [];
 let trustsWebview = false;
 let webviewOrigin = null;
 const WEBVIEW_SCHEME = "vscode-webview:";
+const THEME_KEY = "samurai.theme";
+
+// An Assignment's course is only a prefix of its title ("course-name"), split at the first "-", so
+// Spring stores a plain title. A course therefore has no "-" of its own; a name may have any.
+const DEFAULT_COURSE = "ogolne";
+// Only what is shown has the Polish letter; typed back in, it normalizes to the stored form.
+const DEFAULT_COURSE_LABEL = "ogólne";
+const MAX_TITLE_LENGTH = 200;
+const MAX_COURSE_LENGTH = 40;
+const COURSE_TITLE = /^([a-z0-9]+)-(.+)$/s;
+
+// Lower case letters and digits only. Polish letters lose their marks; "ł" has none to take off.
+function normalizeCourse(text) {
+  return text.toLowerCase().replaceAll("ł", "l").normalize("NFD").replace(/[^a-z0-9]/g, "").slice(0, MAX_COURSE_LENGTH);
+}
+
+function courseLabel(course) {
+  return course === DEFAULT_COURSE ? DEFAULT_COURSE_LABEL : course;
+}
+
+// A title without such a prefix belongs to the default course and is shown whole.
+function splitTitle(title) {
+  const match = COURSE_TITLE.exec(title ?? "");
+  return match ? { course: match[1], name: match[2] } : { course: DEFAULT_COURSE, name: title ?? "" };
+}
+
+// Oldest first, both the courses and what is in them (a higher id is newer); the default course last.
+function groupByCourse(assignments) {
+  const courses = new Map();
+  for (const assignment of [...assignments].sort((a, b) => a.id - b.id)) {
+    const { course } = splitTitle(assignment.title);
+    if (!courses.has(course)) {
+      courses.set(course, []);
+    }
+    courses.get(course).push(assignment);
+  }
+  return [...courses]
+    .map(([course, items]) => ({ course, items }))
+    .sort((a, b) => (a.course === DEFAULT_COURSE) - (b.course === DEFAULT_COURSE));
+}
+
+const SAMPLE_COURSES = [
+  {
+    id: "programming-1",
+    name: "Programowanie I",
+    description: "Podstawy programowania w języku Python dla początkujących",
+    language: "Python",
+    modules: [
+      {
+        id: "basics",
+        title: "Podstawy Programowania",
+        lessons: [
+          { id: "intro-programming", title: "Wprowadzenie do programowania", duration: "15 min" },
+          { id: "variables", title: "Zmienne i typy danych", duration: "20 min" },
+          { id: "operators", title: "Operatory", duration: "18 min" },
+          { id: "control-flow", title: "Instrukcje warunkowe", duration: "25 min" },
+        ],
+      },
+      {
+        id: "loops",
+        title: "Pętle i Iteracje",
+        lessons: [
+          { id: "for-loop", title: "Pętla for", duration: "20 min" },
+          { id: "while-loop", title: "Pętla while", duration: "15 min" },
+        ],
+      },
+    ],
+  },
+  {
+    id: "java-oop",
+    name: "Programowanie Obiektowe",
+    description: "Zaawansowane koncepcje OOP w języku Java",
+    language: "Java",
+    modules: [
+      {
+        id: "java-basics",
+        title: "Podstawy Java",
+        lessons: [
+          { id: "java-intro", title: "Wprowadzenie do Java", duration: "18 min" },
+          { id: "java-syntax", title: "Składnia i struktura programu", duration: "22 min" },
+          { id: "classes", title: "Klasy i obiekty", duration: "30 min" },
+        ],
+      },
+      {
+        id: "oop",
+        title: "Podstawy OOP",
+        lessons: [
+          { id: "encapsulation", title: "Enkapsulacja", duration: "25 min" },
+          { id: "inheritance", title: "Dziedziczenie", duration: "28 min" },
+        ],
+      },
+    ],
+  },
+  {
+    id: "web-basics",
+    name: "Podstawy WWW",
+    description: "HTML, CSS i wprowadzenie do JavaScript",
+    language: "JavaScript",
+    modules: [
+      {
+        id: "html-css",
+        title: "HTML i CSS",
+        lessons: [
+          { id: "html-intro", title: "Struktura dokumentu HTML", duration: "15 min" },
+          { id: "css-box", title: "Model pudełkowy", duration: "20 min" },
+        ],
+      },
+    ],
+  },
+];
+
+function readTheme() {
+  const saved = localStorage.getItem(THEME_KEY);
+  if (saved === "dark" || saved === "light") {
+    return saved;
+  }
+  return matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+}
+
+function applyTheme(theme) {
+  document.documentElement.classList.toggle("dark", theme === "dark");
+  localStorage.setItem(THEME_KEY, theme);
+}
 
 document.addEventListener("alpine:init", () => {
   Alpine.data("session", () => ({
@@ -21,9 +144,17 @@ document.addEventListener("alpine:init", () => {
     me: null,
     error: null,
     loading: true,
+    theme: readTheme(),
+    view: "home",
+    instructorTab: "exercises",
+    sampleCourses: SAMPLE_COURSES,
+    selectedCourse: null,
+    selectedLesson: null,
+    sshModal: false,
     classGroups: [],
     refreshFailures: [],
     refreshing: false,
+    courseName: "",
     title: "",
     sourceUrl: "",
     search: "",
@@ -69,12 +200,102 @@ document.addEventListener("alpine:init", () => {
     observeStudent: null,
     // --- NOWE END ---
 
+    splitTitle,
+    courseLabel,
+    groupByCourse,
+    normalizeCourse,
+
+    // The Instructor's own courses, as Spring lists only what they sent; the default is always offered.
+    get courseOptions() {
+      const used = groupByCourse(this.sentAssignments).map((group) => group.course);
+      return [...new Set([...used, DEFAULT_COURSE])];
+    },
+
+    get maxNameLength() {
+      return MAX_TITLE_LENGTH - (this.courseName || DEFAULT_COURSE).length - 1;
+    },
+
     get isInstructor() {
       return this.me?.roles.includes("INSTRUCTOR");
     },
 
     get isStudent() {
       return this.me?.roles.includes("STUDENT");
+    },
+
+    get navTitle() {
+      if (this.view === "courses" || this.view === "course") return "Kursy";
+      if (this.view === "exercises" || this.view === "mine") return "Ćwiczenia";
+      if (this.view === "instructor" || this.view === "send" || this.view === "sent") return "Panel Wykładowcy";
+      if (this.view === "results") return "Wyniki";
+      return "Samurai";
+    },
+
+    get currentLesson() {
+      if (!this.selectedCourse || !this.selectedLesson) return null;
+      for (const mod of this.selectedCourse.modules) {
+        const lesson = mod.lessons.find((l) => l.id === this.selectedLesson);
+        if (lesson) return lesson;
+      }
+      return null;
+    },
+
+    get currentLessonContent() {
+      const lesson = this.currentLesson;
+      if (!lesson) return "";
+      return `Lekcja „${lesson.title}” (${lesson.duration}). To przykładowa treść — zakładka Kursy działa i pokazuje strukturę modułów oraz lekcji.`;
+    },
+
+    courseLessonCount(course) {
+      return course.modules.reduce((sum, mod) => sum + mod.lessons.length, 0);
+    },
+
+    toggleTheme() {
+      this.theme = this.theme === "dark" ? "light" : "dark";
+      applyTheme(this.theme);
+    },
+
+    goHome() {
+      this.view = "home";
+      this.open = null;
+      this.selectedCourse = null;
+      this.preview = null;
+      this.openedAssignment = null;
+    },
+
+    showCourses() {
+      this.view = "courses";
+      this.open = null;
+      this.selectedCourse = null;
+    },
+
+    showExercises() {
+      this.view = "exercises";
+      this.open = null;
+      this.preview = null;
+      this.openedAssignment = null;
+    },
+
+    showInstructor() {
+      this.view = "instructor";
+      this.instructorTab = "exercises";
+      this.open = null;
+    },
+
+    openCourse(courseId) {
+      const course = this.sampleCourses.find((c) => c.id === courseId);
+      if (!course) return;
+      this.selectedCourse = course;
+      this.selectedLesson = course.modules[0]?.lessons[0]?.id ?? null;
+      this.view = "course";
+    },
+
+    openSshModal() {
+      this.sshModal = true;
+      this.keyMessage = null;
+      this.keyError = null;
+      this.keysLoaded = false;
+      this.loadKeys();
     },
 
     goalTone(status) {
@@ -118,6 +339,7 @@ document.addEventListener("alpine:init", () => {
 
     openItem(kind, id = null) {
       this.open = { kind, id };
+      this.view = kind === "keys" ? this.view : kind;
       this.copiedKey = null;
       this.workError = null;
       this.browseError = null;
@@ -129,14 +351,15 @@ document.addEventListener("alpine:init", () => {
       this.observeStudent = null;
       this.observeError = null;
       if (kind === "keys") {
-        this.keysLoaded = false;
-        this.loadKeys();
+        this.openSshModal();
       } else if (kind === "mine") {
         this.openPreview(id);
       } else if (kind === "sent") {
         this.openSentAssignment(id);
       } else if (kind === "results") {
         this.loadLabResultsList();
+      } else if (kind === "send") {
+        this.view = "send";
       }
     },
 
@@ -327,6 +550,10 @@ document.addEventListener("alpine:init", () => {
           throw new Error(await reasonFrom(response));
         }
         preview.finished = finished;
+        const listed = this.assignments.find((a) => a.id === preview.id);
+        if (listed) {
+          listed.finished = finished;
+        }
       } catch (error) {
         event.target.checked = !finished;
         this.workError = error.message;
@@ -427,12 +654,18 @@ document.addEventListener("alpine:init", () => {
       this.sendError = null;
       this.sentMessage = null;
       this.studentNumbersWithoutRepository = [];
+      const name = this.title.trim();
+      const title = `${this.courseName || DEFAULT_COURSE}-${name}`;
+      if (!name || title.length > MAX_TITLE_LENGTH) {
+        this.sendError = !name ? "Podaj nazwę zadania." : "Kurs i nazwa zadania są razem za długie.";
+        return;
+      }
       this.sendStep = "copying";
       try {
         const created = await callApi("/api/assignments", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ title: this.title, sourceUrl: this.sourceUrl, recipients: this.selected }),
+          body: JSON.stringify({ title, sourceUrl: this.sourceUrl, recipients: this.selected }),
         });
         if (!created.ok) {
           throw new Error(await reasonFrom(created));
@@ -440,9 +673,9 @@ document.addEventListener("alpine:init", () => {
         const { id } = await created.json();
 
         // The Assignment exists now, so sending the form again would make a second one.
-        const title = this.title;
         const recipientCount = this.selected.length;
         const sent = `"${title}" to ${recipientCount} Student(s)`;
+        this.courseName = "";
         this.title = "";
         this.sourceUrl = "";
         this.selected = [];
@@ -465,6 +698,7 @@ document.addEventListener("alpine:init", () => {
     },
 
     async init() {
+      applyTheme(this.theme);
       try {
         if (EMBEDDED) {
           await this.connectToPlugin();
@@ -554,6 +788,7 @@ document.addEventListener("alpine:init", () => {
       this.error = null;
       this.classGroups = [];
       this.refreshFailures = [];
+      this.courseName = "";
       this.title = "";
       this.sourceUrl = "";
       this.search = "";
@@ -572,6 +807,10 @@ document.addEventListener("alpine:init", () => {
       this.expandedMine = null;
       this.expandedSent = null;
       this.open = null;
+      this.view = "home";
+      this.selectedCourse = null;
+      this.selectedLesson = null;
+      this.sshModal = false;
       this.copiedKey = null;
       this.publicKey = "";
       this.keyMessage = null;
