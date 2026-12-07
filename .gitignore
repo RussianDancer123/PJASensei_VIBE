@@ -36,5 +36,11 @@ out/
 ### VS Code ###
 .vscode/
 
-### Local configuration ###
+### Local configuration / secrets ###
 .env
+.env.*
+!.env.example
+*.pem
+*.key
+credentials.json
+**/secrets/
