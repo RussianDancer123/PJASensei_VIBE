@@ -55,75 +55,65 @@ function groupByCourse(assignments) {
     .sort((a, b) => (a.course === DEFAULT_COURSE) - (b.course === DEFAULT_COURSE));
 }
 
-const SAMPLE_COURSES = [
-  {
-    id: "programming-1",
-    name: "Programowanie I",
-    description: "Podstawy programowania w języku Python dla początkujących",
-    language: "Python",
-    modules: [
-      {
-        id: "basics",
-        title: "Podstawy Programowania",
-        lessons: [
-          { id: "intro-programming", title: "Wprowadzenie do programowania", duration: "15 min" },
-          { id: "variables", title: "Zmienne i typy danych", duration: "20 min" },
-          { id: "operators", title: "Operatory", duration: "18 min" },
-          { id: "control-flow", title: "Instrukcje warunkowe", duration: "25 min" },
-        ],
-      },
-      {
-        id: "loops",
-        title: "Pętle i Iteracje",
-        lessons: [
-          { id: "for-loop", title: "Pętla for", duration: "20 min" },
-          { id: "while-loop", title: "Pętla while", duration: "15 min" },
-        ],
-      },
-    ],
-  },
-  {
-    id: "java-oop",
-    name: "Programowanie Obiektowe",
-    description: "Zaawansowane koncepcje OOP w języku Java",
-    language: "Java",
-    modules: [
-      {
-        id: "java-basics",
-        title: "Podstawy Java",
-        lessons: [
-          { id: "java-intro", title: "Wprowadzenie do Java", duration: "18 min" },
-          { id: "java-syntax", title: "Składnia i struktura programu", duration: "22 min" },
-          { id: "classes", title: "Klasy i obiekty", duration: "30 min" },
-        ],
-      },
-      {
-        id: "oop",
-        title: "Podstawy OOP",
-        lessons: [
-          { id: "encapsulation", title: "Enkapsulacja", duration: "25 min" },
-          { id: "inheritance", title: "Dziedziczenie", duration: "28 min" },
-        ],
-      },
-    ],
-  },
-  {
-    id: "web-basics",
-    name: "Podstawy WWW",
-    description: "HTML, CSS i wprowadzenie do JavaScript",
-    language: "JavaScript",
-    modules: [
-      {
-        id: "html-css",
-        title: "HTML i CSS",
-        lessons: [
-          { id: "html-intro", title: "Struktura dokumentu HTML", duration: "15 min" },
-          { id: "css-box", title: "Model pudełkowy", duration: "20 min" },
-        ],
-      },
-    ],
-  },
-];
+// A Course's title is its Jekyll-style front matter title, or else its first "# " heading, as
+// Spring reads it (Lecture.java). Spring stores the Markdown without the front matter, so a saved
+// Course comes with its title, and its first heading is the title only when the two match.
+const FRONT_MATTER = /^---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/;
+const FRONT_MATTER_TITLE = /^title:[ \t]*(.*?)[ \t]*$/m;
+const ATX_HEADING = /^ {0,3}#/;
+
+function unquoted(value) {
+  const quoted = value.length >= 2 && /^(["']).*\1$/s.test(value);
+  return quoted ? value.slice(1, -1).trim() : value;
+}
+
+// Rendered in the browser, so it is sanitised like a README. Each "##" becomes a section of the
+// table of contents; idPrefix keeps the preview's sections apart from an opened Course's.
+function readLecture(markdown, knownTitle = null, idPrefix = "sekcja") {
+  let body = (markdown ?? "").replace(/\uFEFF/g, "");
+  let title = knownTitle;
+  const frontMatter = FRONT_MATTER.exec(body);
+  if (frontMatter) {
+    const named = FRONT_MATTER_TITLE.exec(frontMatter[1]);
+    title ??= named && unquoted(named[1]) ? unquoted(named[1]) : null;
+    body = body.slice(frontMatter[0].length);
+  }
+  const tokens = marked.lexer(body);
+  const heading = tokens.findIndex((t) => t.type === "heading" && t.depth === 1 && ATX_HEADING.test(t.raw));
+  if (heading >= 0 && (title === null || title === tokens[heading].text)) {
+    title = tokens[heading].text;
+    tokens.splice(heading, 1);
+  }
+  const container = document.createElement("div");
+  container.innerHTML = DOMPurify.sanitize(marked.parser(tokens));
+  const toc = [...container.querySelectorAll("h2")].map((section, index) => {
+    section.id = `${idPrefix}-${index + 1}`;
+    return { id: section.id, text: section.textContent };
+  });
+  highlightCode(container);
+  return { title, html: container.innerHTML, toc };
+}
+
+function highlightCode(container) {
+  container.querySelectorAll("pre code").forEach((code) => hljs.highlightElement(code));
+}
+
+// Each snippet is shown as typed and as it renders in a lecture.
+const CHEAT_SHEET = [
+  { snippet: "# Tytuł", note: "duży tytuł na górze wykładu (pierwszy w pliku)" },
+  { snippet: "## Rozdział", note: "rozdział w spisie treści" },
+  { snippet: '```python\nimie = input("Jak masz na imię? ")\nprint(f"Cześć, {imie}!")\n```', note: "kod z kolorowaniem" },
+  { snippet: "- jabłko\n- gruszka\n\n1. pierwszy\n2. drugi", note: "listy" },
+  { snippet: "To jest **ważne**.", note: "pogrubienie" },
+  { snippet: "Wywołaj `print()`.", note: "kod w tekście" },
+  { snippet: "[Dokumentacja Pythona](https://docs.python.org/3/)", note: "link" },
+  { snippet: "> Uwaga: wcięcia w Pythonie mają znaczenie.", note: "notatka" },
+].map((entry) => {
+  const container = document.createElement("div");
+  container.innerHTML = DOMPurify.sanitize(marked.parse(entry.snippet));
+  highlightCode(container);
+  return { ...entry, html: container.innerHTML };
+});
 
 function readTheme() {
   const saved = localStorage.getItem(THEME_KEY);
@@ -147,9 +137,19 @@ document.addEventListener("alpine:init", () => {
     theme: readTheme(),
     view: "home",
     instructorTab: "exercises",
-    sampleCourses: SAMPLE_COURSES,
-    selectedCourse: null,
-    selectedLesson: null,
+    // A Student's Courses, an Instructor's own Courses, and the one opened for reading.
+    courses: [],
+    myCourses: [],
+    lecture: null,
+    courseError: null,
+    courseMessage: null,
+    // The "Dodaj kurs" form; its preview is redrawn a moment after the last change.
+    courseMarkdown: "",
+    courseClassGroups: [],
+    coursePreview: readLecture("", null, "podglad"),
+    courseFormError: null,
+    savingCourse: false,
+    cheatSheet: CHEAT_SHEET,
     sshModal: false,
     classGroups: [],
     refreshFailures: [],
@@ -226,28 +226,9 @@ document.addEventListener("alpine:init", () => {
     get navTitle() {
       if (this.view === "courses" || this.view === "course") return "Kursy";
       if (this.view === "exercises" || this.view === "mine") return "Ćwiczenia";
-      if (this.view === "instructor" || this.view === "send" || this.view === "sent") return "Panel Wykładowcy";
+      if (["instructor", "send", "sent", "addCourse"].includes(this.view)) return "Panel Wykładowcy";
       if (this.view === "results") return "Wyniki";
       return "Samurai";
-    },
-
-    get currentLesson() {
-      if (!this.selectedCourse || !this.selectedLesson) return null;
-      for (const mod of this.selectedCourse.modules) {
-        const lesson = mod.lessons.find((l) => l.id === this.selectedLesson);
-        if (lesson) return lesson;
-      }
-      return null;
-    },
-
-    get currentLessonContent() {
-      const lesson = this.currentLesson;
-      if (!lesson) return "";
-      return `Lekcja „${lesson.title}” (${lesson.duration}). To przykładowa treść — zakładka Kursy działa i pokazuje strukturę modułów oraz lekcji.`;
-    },
-
-    courseLessonCount(course) {
-      return course.modules.reduce((sum, mod) => sum + mod.lessons.length, 0);
     },
 
     toggleTheme() {
@@ -258,7 +239,7 @@ document.addEventListener("alpine:init", () => {
     goHome() {
       this.view = "home";
       this.open = null;
-      this.selectedCourse = null;
+      this.lecture = null;
       this.preview = null;
       this.openedAssignment = null;
     },
@@ -266,7 +247,8 @@ document.addEventListener("alpine:init", () => {
     showCourses() {
       this.view = "courses";
       this.open = null;
-      this.selectedCourse = null;
+      this.lecture = null;
+      this.courseError = null;
     },
 
     showExercises() {
@@ -276,18 +258,110 @@ document.addEventListener("alpine:init", () => {
       this.openedAssignment = null;
     },
 
-    showInstructor() {
+    showInstructor(tab = "exercises") {
       this.view = "instructor";
-      this.instructorTab = "exercises";
+      this.instructorTab = tab;
       this.open = null;
     },
 
-    openCourse(courseId) {
-      const course = this.sampleCourses.find((c) => c.id === courseId);
-      if (!course) return;
-      this.selectedCourse = course;
-      this.selectedLesson = course.modules[0]?.lessons[0]?.id ?? null;
+    async openCourse(id) {
+      this.courseError = null;
+      this.lecture = null;
       this.view = "course";
+      try {
+        const response = await callApi(`/api/student/courses/${id}`);
+        if (!response.ok) {
+          throw new Error(await reasonFrom(response));
+        }
+        const course = await response.json();
+        this.lecture = { id: course.id, ...readLecture(course.markdown, course.title) };
+      } catch (error) {
+        this.courseError = error.message;
+      }
+    },
+
+    scrollToSection(id) {
+      document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+    },
+
+    // Kept apart from what called it, like the Assignments: a failure shows only with the Courses.
+    async reloadCourses() {
+      this.courseError = null;
+      try {
+        if (this.isInstructor) {
+          this.myCourses = await fetchList("/api/courses", "courses");
+        }
+        if (this.isStudent) {
+          this.courses = await fetchList("/api/student/courses", "courses");
+        }
+      } catch (error) {
+        this.courseError = error.message;
+      }
+    },
+
+    showAddCourse() {
+      this.view = "addCourse";
+      this.courseFormError = null;
+      this.courseMessage = null;
+    },
+
+    updateCoursePreview() {
+      this.coursePreview = readLecture(this.courseMarkdown, null, "podglad");
+    },
+
+    async loadCourseFile(event) {
+      const file = event.target.files[0];
+      event.target.value = "";
+      if (!file) {
+        return;
+      }
+      this.courseMarkdown = await file.text();
+      this.updateCoursePreview();
+    },
+
+    // Spring decides what makes a Course; its reason shows under the form.
+    async saveCourse() {
+      this.courseFormError = null;
+      this.savingCourse = true;
+      try {
+        const response = await callApi("/api/courses", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ markdown: this.courseMarkdown, classGroups: this.courseClassGroups }),
+        });
+        if (!response.ok) {
+          throw new Error(await reasonFrom(response));
+        }
+        const title = this.coursePreview.title;
+        this.courseMarkdown = "";
+        this.courseClassGroups = [];
+        this.updateCoursePreview();
+        await this.reloadCourses();
+        this.showInstructor("courses");
+        this.courseMessage = `Zapisano kurs „${title}”.`;
+      } catch (error) {
+        this.courseFormError = error.message;
+      } finally {
+        this.savingCourse = false;
+      }
+    },
+
+    async deleteCourse(course) {
+      if (!confirm(`Usunąć kurs „${course.title}”? Studenci przestaną go widzieć.`)) {
+        return;
+      }
+      this.courseError = null;
+      this.courseMessage = null;
+      try {
+        const response = await callApi(`/api/courses/${course.id}`, { method: "DELETE" });
+        if (!response.ok) {
+          throw new Error(await reasonFrom(response));
+        }
+        this.courseMessage = `Usunięto kurs „${course.title}”.`;
+      } catch (error) {
+        this.courseError = error.message;
+      }
+      await this.reloadCourses();
     },
 
     openSshModal() {
@@ -724,6 +798,9 @@ document.addEventListener("alpine:init", () => {
       if (this.isStudent) {
         this.assignments = await fetchStudentAssignments();
       }
+      if (!EMBEDDED) {
+        await this.reloadCourses();
+      }
     },
 
     // The listener is in place before "ready" goes out, so the answer cannot be missed.
@@ -808,8 +885,15 @@ document.addEventListener("alpine:init", () => {
       this.expandedSent = null;
       this.open = null;
       this.view = "home";
-      this.selectedCourse = null;
-      this.selectedLesson = null;
+      this.courses = [];
+      this.myCourses = [];
+      this.lecture = null;
+      this.courseError = null;
+      this.courseMessage = null;
+      this.courseMarkdown = "";
+      this.courseClassGroups = [];
+      this.updateCoursePreview();
+      this.courseFormError = null;
       this.sshModal = false;
       this.copiedKey = null;
       this.publicKey = "";
@@ -832,6 +916,8 @@ document.addEventListener("alpine:init", () => {
         // Someone who has left no longer shows, so they could not be unticked.
         const present = this.classGroups.flatMap((classGroup) => classGroup.students.map((student) => student.sub));
         this.selected = this.selected.filter((sub) => present.includes(sub));
+        const names = this.classGroups.map((classGroup) => classGroup.name);
+        this.courseClassGroups = this.courseClassGroups.filter((name) => names.includes(name));
       } catch (error) {
         this.error = error.message;
       } finally {
@@ -987,6 +1073,18 @@ async function fetchStudentAssignments() {
     throw new Error(`Spring answered ${response.status}.`);
   }
   return (await response.json()).assignments;
+}
+
+// Someone Refresh has not added yet is refused, and simply has nothing to show so far.
+async function fetchList(path, field) {
+  const response = await callApi(path);
+  if (response.status === 403) {
+    return [];
+  }
+  if (!response.ok) {
+    throw new Error(`Spring answered ${response.status}.`);
+  }
+  return (await response.json())[field];
 }
 
 function callApi(path, options = {}) {

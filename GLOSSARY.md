@@ -19,7 +19,7 @@ The stable, university-issued identifier of a Student (the `s12345` in `s12345@m
 _Avoid_: Login, username, s-ka
 
 **ClassGroup**:
-A set of Students taught together, used to find and select Students. Membership comes from the identity provider, where Students of group `17c` are taught by Instructors of the paired group `17p`. A ClassGroup with no members is not shown to an Instructor. Work never belongs to a ClassGroup, so changing or removing one affects no Assignment.
+A set of Students taught together, used to find and select Students. Membership comes from the identity provider, where Students of group `17c` are taught by Instructors of the paired group `17p`. A ClassGroup with no members is not shown to an Instructor. Work never belongs to a ClassGroup, so changing or removing one affects no Assignment. A Course is the exception: it is shown to the ClassGroups it is given to, so who sees it follows current membership.
 _Avoid_: Group, class, team
 
 ### Work
@@ -45,3 +45,9 @@ _Avoid_: Submission, status, done, handed in
 **TutorSession**:
 The Socratic AI conversation tied to one StudentRepository.
 _Avoid_: Chat, conversation, AI session
+
+### Teaching
+
+**Course**:
+A lecture written in Markdown that an Instructor gives to one or more ClassGroups. Students of those ClassGroups can read it; it does nothing else. It is not Work: no repository, no Finished mark, no TutorSession.
+_Avoid_: Lecture, wykład, lesson, materials, exercise

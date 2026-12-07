@@ -1,0 +1,91 @@
+package pl.edu.pjasensei.course;
+
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.List;
+import java.util.Optional;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.support.TransactionTemplate;
+
+/** Courses and the ClassGroups they are given to. */
+@Component
+class CourseStore {
+
+    private static final String SUMMARY = """
+            SELECT c.id, c.title, array_agg(g.class_group ORDER BY g.class_group) AS class_groups
+            FROM courses c JOIN course_class_groups g ON g.course_id = c.id
+            """;
+
+    private final JdbcClient jdbc;
+    private final TransactionTemplate transaction;
+
+    CourseStore(JdbcClient jdbc, TransactionTemplate transaction) {
+        this.jdbc = jdbc;
+        this.transaction = transaction;
+    }
+
+    long save(Lecture lecture, String instructorSub, Collection<String> classGroups) {
+        return transaction.execute(status -> {
+            long id = jdbc.sql("INSERT INTO courses (title, markdown, instructor_sub) VALUES (?, ?, ?) RETURNING id")
+                    .params(lecture.title(), lecture.markdown(), instructorSub)
+                    .query(Long.class)
+                    .single();
+            for (String classGroup : classGroups) {
+                jdbc.sql("INSERT INTO course_class_groups (course_id, class_group) VALUES (?, ?)")
+                        .params(id, classGroup)
+                        .update();
+            }
+            return id;
+        });
+    }
+
+    /** The newest first. */
+    List<CourseSummary> coursesOf(String instructorSub) {
+        return jdbc.sql(SUMMARY + "WHERE c.instructor_sub = ? GROUP BY c.id ORDER BY c.id DESC")
+                .param(instructorSub)
+                .query((row, n) -> summary(row))
+                .list();
+    }
+
+    /** False when there is no such Course or someone else wrote it. */
+    boolean delete(long course, String instructorSub) {
+        return jdbc.sql("DELETE FROM courses WHERE id = ? AND instructor_sub = ?")
+                .params(course, instructorSub)
+                .update() == 1;
+    }
+
+    /** The newest first, with only the ClassGroups this Student is in now. */
+    List<CourseSummary> coursesFor(String studentSub) {
+        return jdbc.sql(SUMMARY + """
+                        JOIN class_group_members m ON m.class_group = g.class_group AND m.student_sub = ?
+                        GROUP BY c.id ORDER BY c.id DESC
+                        """)
+                .param(studentSub)
+                .query((row, n) -> summary(row))
+                .list();
+    }
+
+    Optional<Course> courseFor(long course, String studentSub) {
+        return jdbc.sql("""
+                        SELECT c.id, c.title, c.markdown
+                        FROM courses c
+                        WHERE c.id = ? AND EXISTS (
+                            SELECT 1 FROM course_class_groups g
+                            JOIN class_group_members m ON m.class_group = g.class_group
+                            WHERE g.course_id = c.id AND m.student_sub = ?)
+                        """)
+                .params(course, studentSub)
+                .query(Course.class)
+                .optional();
+    }
+
+    private static CourseSummary summary(java.sql.ResultSet row) throws java.sql.SQLException {
+        var classGroups = (String[]) row.getArray("class_groups").getArray();
+        return new CourseSummary(row.getLong("id"), row.getString("title"), Arrays.asList(classGroups));
+    }
+
+    record CourseSummary(long id, String title, List<String> classGroups) {}
+
+    record Course(long id, String title, String markdown) {}
+}

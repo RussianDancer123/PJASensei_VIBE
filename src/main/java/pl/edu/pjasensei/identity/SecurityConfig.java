@@ -51,6 +51,7 @@ class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/class-groups").access(known(Role.INSTRUCTOR, knownUser))
                         .requestMatchers(HttpMethod.POST, "/api/assignments/**").access(known(Role.INSTRUCTOR, knownUser))
                         .requestMatchers(HttpMethod.GET, "/api/assignments/**").access(known(Role.INSTRUCTOR, knownUser))
+                        .requestMatchers("/api/courses", "/api/courses/**").access(known(Role.INSTRUCTOR, knownUser))
                         .requestMatchers("/api/student/**").access(known(Role.STUDENT, knownUser))
                         .anyRequest().access(knownUser))
                 .oauth2ResourceServer(server -> server.jwt(Customizer.withDefaults()))

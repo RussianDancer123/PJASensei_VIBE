@@ -105,6 +105,20 @@ Git then works as usual, on the published SSH port, with the key that was regist
 git clone ssh://git@localhost:2222/pjasensei-spring/assignment-1-s17001.git
 ```
 
+## Courses
+
+A Course is a lecture in Markdown that an Instructor gives to ClassGroups they teach. It is not Work: no repository, no Finished mark, no TutorSession. Its title is the `title` of a Jekyll-style front matter (`---` / `title: ...` / `---`), which is then stripped, or else the first `# ` heading outside a code block. A saved Course is never edited: delete it and add it again. [`docs/courses/podstawy-pythona.md`](docs/courses/podstawy-pythona.md) is an example to upload from the front end.
+
+| Route                              | Role       | Answer                                                                                         |
+| ---------------------------------- | ---------- | ---------------------------------------------------------------------------------------------- |
+| `POST /api/courses`                | Instructor | `{ "markdown", "classGroups": [...] }` gives 201 `{ "id" }`. 400 for no Markdown, no title, no ClassGroup, or a ClassGroup the caller does not teach |
+| `GET /api/courses`                 | Instructor | `{ "courses": [{ "id", "title", "classGroups" }] }`, the caller's own, newest first             |
+| `DELETE /api/courses/{id}`         | Instructor | 204; 404 for a Course that does not exist or someone else wrote                                |
+| `GET /api/student/courses`         | Student    | `{ "courses": [{ "id", "title", "classGroups" }] }` for the ClassGroups the caller is in now, newest first; `classGroups` lists only those |
+| `GET /api/student/courses/{id}`    | Student    | `{ "id", "title", "markdown" }`; 404 when the caller is in none of its ClassGroups             |
+
+Who reads a Course follows current membership, as the last Refresh stored it. The front end renders the Markdown in the browser with `marked`, sanitises it with DOMPurify and colours code with highlight.js, all three vendored in `frontend/vendor` at a pinned version.
+
 ## The plugin
 
 The real IDE plugin is not part of this repository. [`docs/plugin-contract.md`](docs/plugin-contract.md) is what it has to implement, and `/plugin-mock` is a stand-in that keeps to that contract.

@@ -15,6 +15,7 @@
   <script defer src="/app.js"></script>
   <script src="/vendor/marked-15.0.12.min.js"></script>
   <script src="/vendor/dompurify-3.2.6.min.js"></script>
+  <script src="/vendor/highlight-11.11.1.min.js"></script>
   <script defer src="/vendor/alpine-3.17.5.min.js"></script>
   <link rel="stylesheet" href="/style.css">
 </head>
@@ -131,7 +132,7 @@
             <div class="nav-actions">
               <button class="nav-link hide-sm" :class="view === 'courses' || view === 'course' ? 'active' : ''" @click="showCourses">Kursy</button>
               <button class="nav-link hide-sm" :class="view === 'exercises' || view === 'mine' ? 'active' : ''" @click="showExercises">Ćwiczenia</button>
-              <button class="nav-link hide-sm" x-show="isInstructor" :class="view === 'instructor' || view === 'sent' || view === 'send' ? 'active' : ''" @click="showInstructor">Panel Wykładowcy</button>
+              <button class="nav-link hide-sm" x-show="isInstructor" :class="['instructor', 'sent', 'send', 'addCourse'].includes(view) ? 'active' : ''" @click="showInstructor()">Panel Wykładowcy</button>
               <button class="nav-link hide-sm" x-show="isStudent" :class="view === 'results' ? 'active' : ''" @click="openItem('results')">Wyniki</button>
               <a class="nav-link hide-sm" href="#o-nas">O nas</a>
               <span class="who-chip" x-text="me.displayName || me.username"></span>
@@ -200,52 +201,75 @@
         <!-- COURSES -->
         <main class="shell-main page" x-show="view === 'courses'">
           <div class="page-head">
-            <h1>Dostępne kursy</h1>
-            <p>Wybierz kurs odpowiedni dla Twojego poziomu i zainteresowań</p>
+            <h1>Kursy</h1>
+            <p x-show="isStudent">Wykłady od Twoich wykładowców dla Twoich grup.</p>
+            <p x-show="isInstructor && !isStudent">Twoje kursy. Dodajesz je i usuwasz w Panelu Wykładowcy.</p>
+            <p x-show="!isStudent && !isInstructor">Zaloguj się jako student lub wykładowca, aby zobaczyć kursy.</p>
           </div>
-          <div class="card-grid cols-3">
-            <template x-for="course in sampleCourses" :key="course.id">
-              <button type="button" class="card" @click="openCourse(course.id)">
-                <div class="card-icon">📘</div>
-                <div class="card-meta" style="margin-bottom:0.75rem">
-                  <span></span>
-                  <span class="pill" x-text="course.language"></span>
-                </div>
-                <h3 x-text="course.name"></h3>
-                <p class="desc" x-text="course.description"></p>
-                <div class="card-meta">
-                  <span x-text="`${courseLessonCount(course)} lekcji`"></span>
-                  <span>→</span>
-                </div>
-              </button>
-            </template>
-          </div>
-        </main>
 
-        <!-- COURSE DETAIL -->
-        <main class="shell-main" x-show="view === 'course' && selectedCourse">
-          <div class="course-layout">
-            <aside class="course-side">
-              <template x-for="mod in selectedCourse.modules" :key="mod.id">
-                <div>
-                  <h2 x-text="mod.title"></h2>
-                  <template x-for="lesson in mod.lessons" :key="lesson.id">
-                    <button type="button" class="lesson-btn"
-                            :class="selectedLesson === lesson.id && 'active'"
-                            @click="selectedLesson = lesson.id"
-                            x-text="lesson.title"></button>
-                  </template>
-                </div>
-              </template>
-            </aside>
-            <div class="course-body">
-              <h1 x-text="currentLesson?.title || selectedCourse.name"></h1>
-              <div class="lesson-content">
-                <p x-text="currentLessonContent"></p>
-                <p class="hint">To przykładowa treść kursu — zakładka Kursy działa. Prawdziwe materiały podłączymy później.</p>
+          <template x-if="isStudent">
+            <div>
+              <p class="empty" x-show="courses.length === 0 && !courseError">Nie masz jeszcze kursów. Pojawią się, gdy wykładowca da kurs Twojej grupie.</p>
+              <div class="card-grid cols-3">
+                <template x-for="course in courses" :key="course.id">
+                  <button type="button" class="card" @click="openCourse(course.id)">
+                    <div class="card-icon">📘</div>
+                    <h3 x-text="course.title"></h3>
+                    <div class="card-meta">
+                      <span class="pill-row">
+                        <template x-for="classGroup in course.classGroups" :key="classGroup">
+                          <span class="pill" x-text="classGroup"></span>
+                        </template>
+                      </span>
+                      <span>Czytaj →</span>
+                    </div>
+                  </button>
+                </template>
               </div>
             </div>
-          </div>
+          </template>
+
+          <template x-if="isInstructor">
+            <div :style="isStudent ? 'margin-top:2rem' : ''">
+              <div class="section-bar">
+                <h2 style="font-size:1.15rem;margin:0">Twoje kursy</h2>
+                <button class="btn btn-primary" @click="showInstructor('courses')">Zarządzaj w panelu →</button>
+              </div>
+              <p class="empty" x-show="myCourses.length === 0">Nie dodano jeszcze żadnego kursu.</p>
+              <ul class="course-rows" x-show="myCourses.length > 0">
+                <template x-for="course in myCourses" :key="course.id">
+                  <li>
+                    <span x-text="course.title"></span>
+                    <span class="pill-row">
+                      <template x-for="classGroup in course.classGroups" :key="classGroup">
+                        <span class="pill" x-text="classGroup"></span>
+                      </template>
+                    </span>
+                  </li>
+                </template>
+              </ul>
+            </div>
+          </template>
+
+          <p x-show="courseError" role="alert" x-text="courseError"></p>
+        </main>
+
+        <!-- COURSE (lecture view, shared with the preview of "Dodaj kurs") -->
+        <main class="shell-main page" x-show="view === 'course'">
+          <button class="back" @click="showCourses">← Kursy</button>
+          <p x-show="courseError" role="alert" x-text="courseError"></p>
+          <template x-if="lecture">
+            <article class="lecture-view">
+              <h1 class="lecture-title" x-text="lecture.title"></h1>
+              <nav class="lecture-toc" x-show="lecture.toc.length > 0" aria-label="Spis treści">
+                <h2>Spis treści</h2>
+                <template x-for="section in lecture.toc" :key="section.id">
+                  <button type="button" class="lesson-btn" @click="scrollToSection(section.id)" x-text="section.text"></button>
+                </template>
+              </nav>
+              <div class="lecture" x-html="lecture.html"></div>
+            </article>
+          </template>
         </main>
 
         <!-- EXERCISES (assignments) -->
@@ -294,7 +318,7 @@
             <div style="margin-top:1.5rem">
               <div class="section-bar">
                 <h2 style="font-size:1.15rem;margin:0">Wysłane Assignments</h2>
-                <button class="btn btn-primary" @click="showInstructor">Dodaj w panelu →</button>
+                <button class="btn btn-primary" @click="showInstructor()">Dodaj w panelu →</button>
               </div>
               <p class="empty" x-show="sentAssignments.length === 0">Nie wysłano jeszcze żadnego Assignment.</p>
               <div x-show="sentAssignments.length > 0">
@@ -540,24 +564,27 @@
           <div x-show="instructorTab === 'courses'">
             <div class="section-bar">
               <h2>Zarządzanie kursami</h2>
-              <span class="pill">Przykładowe dane</span>
+              <button class="btn btn-primary" @click="showAddCourse">＋ Dodaj kurs</button>
             </div>
-            <div class="card-grid cols-3">
-              <template x-for="course in sampleCourses" :key="course.id">
-                <div class="card">
-                  <div class="card-icon">📘</div>
-                  <div class="card-meta" style="margin-bottom:0.75rem">
-                    <span></span>
-                    <span class="pill" x-text="course.language"></span>
-                  </div>
-                  <h3 x-text="course.name"></h3>
-                  <p class="desc" x-text="course.description"></p>
-                  <div class="card-meta">
-                    <span x-text="`${courseLessonCount(course)} lekcji`"></span>
-                  </div>
-                </div>
+            <p class="hint" style="margin-bottom:1.25rem">
+              Kurs to wykład w Markdown dla wybranych grup. Studenci tych grup czytają go w zakładce Kursy. Zapisanego kursu nie da się edytować: usuń go i dodaj ponownie.
+            </p>
+            <p x-show="courseMessage" role="status" x-text="courseMessage"></p>
+            <p x-show="courseError" role="alert" x-text="courseError"></p>
+            <p class="empty" x-show="myCourses.length === 0">Nie dodano jeszcze żadnego kursu.</p>
+            <ul class="course-rows" x-show="myCourses.length > 0">
+              <template x-for="course in myCourses" :key="course.id">
+                <li>
+                  <span x-text="course.title"></span>
+                  <span class="pill-row">
+                    <template x-for="classGroup in course.classGroups" :key="classGroup">
+                      <span class="pill" x-text="classGroup"></span>
+                    </template>
+                  </span>
+                  <button class="ghost" @click="deleteCourse(course)">Usuń</button>
+                </li>
               </template>
-            </div>
+            </ul>
           </div>
 
           <div x-show="instructorTab === 'exercises'">
@@ -591,7 +618,7 @@
 
         <!-- SEND ASSIGNMENT FORM -->
         <main class="shell-main page" x-show="view === 'send' && isInstructor">
-          <button class="back" @click="showInstructor">← Panel Wykładowcy</button>
+          <button class="back" @click="showInstructor()">← Panel Wykładowcy</button>
           <article class="card" style="max-width:40rem">
             <h1 class="detail-title">Dodaj Assignment</h1>
             <p class="hint" style="margin:0.75rem 0 1.25rem">
@@ -660,6 +687,68 @@
             <p x-show="studentNumbersWithoutRepository.length > 0" role="alert"
                x-text="`Brak StudentRepository dla: ${studentNumbersWithoutRepository.join(', ')}.`"></p>
           </article>
+        </main>
+
+        <!-- ADD COURSE FORM -->
+        <main class="shell-main page" x-show="view === 'addCourse' && isInstructor">
+          <button class="back" @click="showInstructor('courses')">← Panel Wykładowcy</button>
+          <h1 class="detail-title" style="margin-bottom:1rem">Dodaj kurs</h1>
+
+          <details class="cheat-sheet">
+            <summary>Ściąga z Markdown</summary>
+            <table>
+              <template x-for="entry in cheatSheet" :key="entry.snippet">
+                <tr>
+                  <td><pre x-text="entry.snippet"></pre></td>
+                  <td>
+                    <div class="lecture" x-html="entry.html"></div>
+                    <p class="hint" x-text="entry.note"></p>
+                  </td>
+                </tr>
+              </template>
+            </table>
+          </details>
+
+          <form class="course-editor" @submit.prevent="saveCourse">
+            <div class="card">
+              <label for="course-file">Plik .md</label>
+              <input id="course-file" type="file" accept=".md,.markdown,text/markdown,text/plain" @change="loadCourseFile($event)">
+              <label for="course-markdown">Markdown</label>
+              <textarea id="course-markdown" rows="22" spellcheck="false" x-model="courseMarkdown"
+                        @input.debounce.500ms="updateCoursePreview()"
+                        placeholder="# Podstawy Pythona&#10;&#10;## Zmienne&#10;..."></textarea>
+              <label>Grupy</label>
+              <p>
+                <button type="button" class="ghost" @click="refresh" :disabled="refreshing" x-text="refreshing ? 'Odświeżanie…' : 'Odśwież grupy'"></button>
+              </p>
+              <p class="empty" x-show="classGroups.length === 0">Brak ClassGroups. Kliknij Odśwież.</p>
+              <div class="group-checks">
+                <template x-for="classGroup in classGroups" :key="classGroup.name">
+                  <label><input type="checkbox" :value="classGroup.name" x-model="courseClassGroups"> <span x-text="classGroup.name"></span></label>
+                </template>
+              </div>
+              <p>
+                <button class="primary" :disabled="savingCourse || courseClassGroups.length === 0 || !courseMarkdown.trim()"
+                        x-text="savingCourse ? 'Zapisywanie…' : 'Zapisz kurs'"></button>
+              </p>
+              <p x-show="courseFormError" role="alert" x-text="courseFormError"></p>
+            </div>
+
+            <div class="card course-preview" aria-live="polite">
+              <p class="hint" style="margin-top:0">Podgląd</p>
+              <article class="lecture-view">
+                <h1 class="lecture-title" x-text="coursePreview.title || 'Brak tytułu: zacznij od „# Tytuł”'"
+                    :class="!coursePreview.title && 'missing'"></h1>
+                <nav class="lecture-toc" x-show="coursePreview.toc.length > 0" aria-label="Spis treści">
+                  <h2>Spis treści</h2>
+                  <template x-for="section in coursePreview.toc" :key="section.id">
+                    <button type="button" class="lesson-btn" @click="scrollToSection(section.id)" x-text="section.text"></button>
+                  </template>
+                </nav>
+                <div class="lecture" x-html="coursePreview.html"></div>
+              </article>
+            </div>
+          </form>
         </main>
 
         <!-- SSH modal -->
