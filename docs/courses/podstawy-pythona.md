@@ -1,7 +1,7 @@
 # Podstawy Pythona
 
-Ten kurs prowadzi przez pierwsze kroki w Pythonie: od zmiennych, przez pętle i funkcje, aż po
-krótkie ćwiczenie na koniec. Każdy przykład możesz od razu uruchomić w interpreterze.
+Ten kurs prowadzi przez pierwsze kroki w Pythonie: od zmiennych, przez warunki i pętle, aż po
+listy, słowniki i funkcje. Każdy przykład możesz od razu uruchomić w interpreterze.
 
 > Uwaga: w Pythonie **wcięcia mają znaczenie**. Blok kodu (np. ciało pętli) wyznaczają cztery spacje,
 > a nie nawiasy klamrowe.
@@ -120,13 +120,3 @@ print(srednia([3, 4, 5]))   # 4.0
 
 Więcej o funkcjach wbudowanych znajdziesz w
 [dokumentacji Pythona](https://docs.python.org/3/library/functions.html).
-
-## Ćwiczenie
-
-Napisz program, który:
-
-1. wczytuje od użytkownika liczby, aż ten wpisze `koniec`,
-2. zapisuje je na liście,
-3. na końcu wypisuje najmniejszą, największą i średnią (użyj funkcji `srednia` z tego kursu).
-
-> Wskazówka: sprawdź, czy lista nie jest pusta, zanim policzysz minimum, bo `min([])` kończy się błędem.
