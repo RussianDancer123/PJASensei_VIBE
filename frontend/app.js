@@ -54,6 +54,20 @@ document.addEventListener("alpine:init", () => {
     keyError: null,
     keys: [],
     keysLoaded: false,
+    // --- NOWE START (frontend): Sensei scoring state — tylko pola z Spring/AI; null = API nic nie odesłało ---
+    labProgress: null,
+    gradePayload: null,
+    progressError: null,
+    summarizing: false,
+    celebration: null,
+    labResults: [],
+    labResultsError: null,
+    tutorResults: null,
+    tutorResultsError: null,
+    observe: null,
+    observeError: null,
+    observeStudent: null,
+    // --- NOWE END ---
 
     get isInstructor() {
       return this.me?.roles.includes("INSTRUCTOR");
@@ -61,6 +75,18 @@ document.addEventListener("alpine:init", () => {
 
     get isStudent() {
       return this.me?.roles.includes("STUDENT");
+    },
+
+    goalTone(status) {
+      if (status === "done") return "goal-done";
+      if (status === "in_progress") return "goal-progress";
+      return "goal-todo";
+    },
+
+    goalLabel(status) {
+      if (status === "done") return "Done";
+      if (status === "in_progress") return "In progress";
+      return "Not started";
     },
 
     // Kept apart from what called it: a failure here is neither a failed send nor a reason to hide
@@ -97,6 +123,11 @@ document.addEventListener("alpine:init", () => {
       this.browseError = null;
       this.keyMessage = null;
       this.keyError = null;
+      this.progressError = null;
+      this.celebration = null;
+      this.observe = null;
+      this.observeStudent = null;
+      this.observeError = null;
       if (kind === "keys") {
         this.keysLoaded = false;
         this.loadKeys();
@@ -104,6 +135,8 @@ document.addEventListener("alpine:init", () => {
         this.openPreview(id);
       } else if (kind === "sent") {
         this.openSentAssignment(id);
+      } else if (kind === "results") {
+        this.loadLabResultsList();
       }
     },
 
@@ -122,21 +155,62 @@ document.addEventListener("alpine:init", () => {
 
     async openSentAssignment(id) {
       this.browseError = null;
+      this.tutorResultsError = null;
       this.openedAssignment = null;
+      this.tutorResults = null;
+      this.observe = null;
       try {
         const response = await callApi(`/api/assignments/${id}`);
         if (!response.ok) {
           throw new Error(await reasonFrom(response));
         }
         this.openedAssignment = await response.json();
+        await this.loadTutorResults(id);
       } catch (error) {
         this.browseError = error.message;
       }
     },
 
+    // --- NOWE START (frontend): instructor cohort + observe ---
+    async loadTutorResults(id) {
+      this.tutorResultsError = null;
+      try {
+        const response = await callApi(`/api/assignments/${id}/tutor-results`);
+        if (!response.ok) {
+          throw new Error(await reasonFrom(response));
+        }
+        this.tutorResults = await response.json();
+      } catch (error) {
+        this.tutorResults = null;
+        this.tutorResultsError = error.message;
+      }
+    },
+
+    async openStudentObserve(studentSub, studentNumber) {
+      this.observeError = null;
+      this.observe = null;
+      this.observeStudent = { sub: studentSub, studentNumber };
+      try {
+        const response = await callApi(
+          `/api/assignments/${this.openedAssignment.id}/tutor-results/${encodeURIComponent(studentSub)}`,
+        );
+        if (!response.ok) {
+          throw new Error(await reasonFrom(response));
+        }
+        this.observe = await response.json();
+      } catch (error) {
+        this.observeError = error.message;
+      }
+    },
+    // --- NOWE END ---
+
     async openPreview(id) {
       this.workError = null;
+      this.progressError = null;
       this.preview = null;
+      this.labProgress = null;
+      this.gradePayload = null;
+      this.celebration = null;
       this.cloneCommand = null;
       this.copied = false;
       try {
@@ -145,10 +219,79 @@ document.addEventListener("alpine:init", () => {
           throw new Error(await reasonFrom(response));
         }
         this.preview = await response.json();
+        await this.loadLabProgress(id);
       } catch (error) {
         this.workError = error.message;
       }
     },
+
+    // --- NOWE START (frontend): student progress / summary / Lab results list ---
+    async loadLabProgress(id) {
+      this.progressError = null;
+      try {
+        const response = await callApi(`/api/student/assignments/${id}/tutor-session`);
+        if (!response.ok) {
+          throw new Error(await reasonFrom(response));
+        }
+        this.labProgress = await response.json();
+        this.gradePayload = this.labProgress.grade_payload ?? null;
+        const checkpoint = this.labProgress.next_checkpoint;
+        if (checkpoint?.unlocked && checkpoint.hint) {
+          this.celebration = checkpoint.hint;
+        }
+      } catch (error) {
+        this.labProgress = null;
+        this.progressError = error.message;
+      }
+    },
+
+    async requestSummary() {
+      if (!this.preview?.id) {
+        return;
+      }
+      this.summarizing = true;
+      this.progressError = null;
+      try {
+        const response = await callApi(`/api/student/assignments/${this.preview.id}/tutor-session/summary`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: "{}",
+        });
+        if (!response.ok) {
+          throw new Error(await reasonFrom(response));
+        }
+        this.gradePayload = await response.json();
+        await this.loadLabProgress(this.preview.id);
+      } catch (error) {
+        this.progressError = error.message;
+      } finally {
+        this.summarizing = false;
+      }
+    },
+
+    async loadLabResultsList() {
+      this.labResultsError = null;
+      this.labResults = [];
+      try {
+        const rows = await Promise.all(
+          this.assignments.map(async (assignment) => {
+            try {
+              const response = await callApi(`/api/student/assignments/${assignment.id}/tutor-session`);
+              if (!response.ok) {
+                return { ...assignment, progress: null, error: await reasonFrom(response) };
+              }
+              return { ...assignment, progress: await response.json(), error: null };
+            } catch (error) {
+              return { ...assignment, progress: null, error: error.message };
+            }
+          }),
+        );
+        this.labResults = rows;
+      } catch (error) {
+        this.labResultsError = error.message;
+      }
+    },
+    // --- NOWE END ---
 
     async getRepository() {
       this.workError = null;
