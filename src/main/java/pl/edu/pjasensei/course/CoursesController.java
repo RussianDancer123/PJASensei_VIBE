@@ -54,6 +54,13 @@ class CoursesController {
         return new Courses(store.coursesOf(authentication.getName()));
     }
 
+    /** Shown to its Instructor as the Students of its ClassGroups see it. */
+    @GetMapping("/api/courses/{id}")
+    CourseStore.OwnCourse read(@PathVariable long id, JwtAuthenticationToken authentication) {
+        return store.courseOf(id, authentication.getName())
+                .orElseThrow(() -> new CourseRefused(HttpStatus.NOT_FOUND, "You have no such Course."));
+    }
+
     @DeleteMapping("/api/courses/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void delete(@PathVariable long id, JwtAuthenticationToken authentication) {

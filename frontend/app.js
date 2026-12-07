@@ -178,6 +178,7 @@ document.addEventListener("alpine:init", () => {
     myCourses: [],
     openedCourse: null,
     activeSection: null,
+    courseBack: "courses",
     courseFileName: null,
     courseError: null,
     courseMessage: null,
@@ -302,12 +303,14 @@ document.addEventListener("alpine:init", () => {
       this.open = null;
     },
 
-    async openCourse(id) {
+    // An Instructor opens their own Course as its Students see it, and goes back to where they were.
+    async openCourse(id, own = false) {
       this.courseError = null;
       this.openedCourse = null;
+      this.courseBack = this.view === "instructor" ? "panel" : "courses";
       this.view = "course";
       try {
-        const response = await callApi(`/api/student/courses/${id}`);
+        const response = await callApi(own ? `/api/courses/${id}` : `/api/student/courses/${id}`);
         if (!response.ok) {
           throw new Error(await reasonFrom(response));
         }
@@ -315,7 +318,8 @@ document.addEventListener("alpine:init", () => {
         const listed = this.courses.find((c) => c.id === course.id);
         this.openedCourse = {
           id: course.id,
-          classGroups: listed?.classGroups ?? [],
+          own,
+          classGroups: course.classGroups ?? listed?.classGroups ?? [],
           ...readCourse(course.markdown, course.title),
         };
         this.activeSection = this.openedCourse.toc[0]?.id ?? null;
@@ -341,6 +345,14 @@ document.addEventListener("alpine:init", () => {
     },
 
     copyCode,
+
+    leaveCourse() {
+      if (this.courseBack === "panel") {
+        this.showInstructor("courses");
+      } else {
+        this.showCourses();
+      }
+    },
 
     scrollToSection(id) {
       document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });

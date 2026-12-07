@@ -159,6 +159,25 @@ class CoursesApiTest {
     }
 
     @Test
+    void anInstructorReadsOnlyTheirOwnCourse() {
+        var taught = classroom.newTaughtClassGroup(1);
+        var rival = classroom.newTaughtClassGroup(1);
+        int id = add(taught.instructor().token(), PYTHON, List.of(taught.classGroup()));
+
+        get(taught.instructor().token(), "/api/courses/" + id)
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.id").isEqualTo(id)
+                .jsonPath("$.title").isEqualTo("Podstawy Pythona")
+                .jsonPath("$.markdown").isEqualTo(PYTHON)
+                .jsonPath("$.classGroups").isEqualTo(List.of(taught.classGroup()));
+
+        get(rival.instructor().token(), "/api/courses/" + id).expectStatus().isNotFound();
+        get(taught.instructor().token(), "/api/courses/" + Integer.MAX_VALUE).expectStatus().isNotFound();
+        get(taught.students().getFirst().token(), "/api/courses/" + id).expectStatus().isForbidden();
+    }
+
+    @Test
     void aStudentReadsOnlyTheCoursesOfTheirClassGroups() {
         var taught = classroom.newTaughtClassGroup(1);
         var other = classroom.newTaughtClassGroup(1);

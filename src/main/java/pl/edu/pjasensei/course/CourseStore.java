@@ -50,6 +50,23 @@ class CourseStore {
                 .list();
     }
 
+    /** Empty when there is no such Course or someone else wrote it. */
+    Optional<OwnCourse> courseOf(long course, String instructorSub) {
+        return jdbc.sql("""
+                        SELECT c.id, c.title, c.markdown, array_agg(g.class_group ORDER BY g.class_group) AS class_groups
+                        FROM courses c JOIN course_class_groups g ON g.course_id = c.id
+                        WHERE c.id = ? AND c.instructor_sub = ?
+                        GROUP BY c.id
+                        """)
+                .params(course, instructorSub)
+                .query((row, n) -> new OwnCourse(
+                        row.getLong("id"),
+                        row.getString("title"),
+                        row.getString("markdown"),
+                        Arrays.asList((String[]) row.getArray("class_groups").getArray())))
+                .optional();
+    }
+
     /** False when there is no such Course or someone else wrote it. */
     boolean delete(long course, String instructorSub) {
         return jdbc.sql("DELETE FROM courses WHERE id = ? AND instructor_sub = ?")
@@ -90,4 +107,7 @@ class CourseStore {
     record CourseSummary(long id, String title, List<String> classGroups) {}
 
     record Course(long id, String title, String markdown) {}
+
+    /** What its Instructor sees of a Course: also whom they gave it to. */
+    record OwnCourse(long id, String title, String markdown, List<String> classGroups) {}
 }

@@ -245,6 +245,7 @@
                         <span class="pill" x-text="classGroup"></span>
                       </template>
                     </span>
+                    <button class="ghost" @click="openCourse(course.id, true)">Otwórz</button>
                   </li>
                 </template>
               </ul>
@@ -256,7 +257,7 @@
 
         <!-- COURSE (the same markup as the preview of "Dodaj kurs") -->
         <main class="shell-main page" x-show="view === 'course'" @scroll.window.throttle.100ms="trackSection()">
-          <button class="back" @click="showCourses">← Kursy</button>
+          <button class="back" @click="leaveCourse" x-text="courseBack === 'panel' ? '← Panel Wykładowcy' : '← Kursy'"></button>
           <p x-show="courseError" role="alert" x-text="courseError"></p>
           <template x-if="openedCourse">
             <article class="course-view">
@@ -594,6 +595,7 @@
                       <span class="pill" x-text="classGroup"></span>
                     </template>
                   </span>
+                  <button class="ghost" @click="openCourse(course.id, true)">Otwórz</button>
                   <button class="ghost" @click="deleteCourse(course)">Usuń</button>
                 </li>
               </template>

@@ -113,6 +113,7 @@ A Course is written in Markdown by an Instructor and given to ClassGroups they t
 | ---------------------------------- | ---------- | ---------------------------------------------------------------------------------------------- |
 | `POST /api/courses`                | Instructor | `{ "markdown", "classGroups": [...] }` gives 201 `{ "id" }`. 400 for no Markdown, no title, no ClassGroup, or a ClassGroup the caller does not teach |
 | `GET /api/courses`                 | Instructor | `{ "courses": [{ "id", "title", "classGroups" }] }`, the caller's own, newest first             |
+| `GET /api/courses/{id}`            | Instructor | `{ "id", "title", "markdown", "classGroups" }` of their own Course, to read it as its Students do; 404 otherwise |
 | `DELETE /api/courses/{id}`         | Instructor | 204; 404 for a Course that does not exist or someone else wrote                                |
 | `GET /api/student/courses`         | Student    | `{ "courses": [{ "id", "title", "classGroups" }] }` for the ClassGroups the caller is in now, newest first; `classGroups` lists only those |
 | `GET /api/student/courses/{id}`    | Student    | `{ "id", "title", "markdown" }`; 404 when the caller is in none of its ClassGroups             |
